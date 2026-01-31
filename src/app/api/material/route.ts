@@ -1,17 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getMaterialByCode, saveMaterial } from '@/lib/db';
+import { getMaterialByCode, saveMaterial, getAllMaterial } from '@/lib/db';
 
-// GET - Fetch material by MCode
+// GET - Fetch material by MCode or all material records
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const mCode = searchParams.get('mCode');
 
+    // If no mCode parameter, return all material records
     if (!mCode) {
-      return NextResponse.json(
-        { error: 'MCode parameter is required' },
-        { status: 400 }
-      );
+      const allMaterial = getAllMaterial();
+      return NextResponse.json({ data: allMaterial });
     }
 
     const code = parseInt(mCode, 10);

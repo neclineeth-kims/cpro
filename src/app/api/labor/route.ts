@@ -1,17 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getLaborByCode, saveLabor } from '@/lib/db';
+import { getLaborByCode, saveLabor, getAllLabor } from '@/lib/db';
 
-// GET - Fetch labor by LCode
+// GET - Fetch labor by LCode or all labor records
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const lCode = searchParams.get('lCode');
 
+    // If no lCode parameter, return all labor records
     if (!lCode) {
-      return NextResponse.json(
-        { error: 'LCode parameter is required' },
-        { status: 400 }
-      );
+      const allLabor = getAllLabor();
+      return NextResponse.json({ data: allLabor });
     }
 
     const code = parseInt(lCode, 10);

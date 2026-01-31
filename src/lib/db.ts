@@ -3,6 +3,7 @@ import path from 'path';
 
 const LABOR_DB_PATH = path.join(process.cwd(), 'data', 'labor.json');
 const MATERIAL_DB_PATH = path.join(process.cwd(), 'data', 'material.json');
+const EQUIPMENT_DB_PATH = path.join(process.cwd(), 'data', 'equipment.json');
 
 export interface LaborRecord {
   LCode: number;
@@ -16,6 +17,23 @@ export interface MaterialRecord {
   MName: string;
   MUnit: string;
   MValue: number;
+}
+
+export interface EquipmentComponent {
+  code: number;
+  quantity: number;
+  type: 'labor' | 'material';
+}
+
+export interface EquipmentRecord {
+  ECode: number;
+  EName: string;
+  EUnit: string;
+  ETVal: number;
+  EDeprT: number;
+  DC: number;
+  DP: number;
+  components: EquipmentComponent[];
 }
 
 // Ensure data directory exists
@@ -178,4 +196,139 @@ export const saveMaterial = (material: MaterialRecord): { success: boolean; mess
 // Get all material records
 export const getAllMaterial = (): MaterialRecord[] => {
   return loadMaterialDatabase();
+};
+
+// ========== EQUIPMENT FUNCTIONS ==========
+
+// Load equipment database
+const loadEquipmentDatabase = (): EquipmentRecord[] => {
+  ensureDataDir(EQUIPMENT_DB_PATH);
+  
+  if (!fs.existsSync(EQUIPMENT_DB_PATH)) {
+    return [];
+  }
+
+  try {
+    const data = fs.readFileSync(EQUIPMENT_DB_PATH, 'utf-8');
+    return JSON.parse(data);
+  } catch (error) {
+    console.error('Error loading equipment database:', error);
+    return [];
+  }
+};
+
+// Save equipment database
+const saveEquipmentDatabase = (records: EquipmentRecord[]) => {
+  ensureDataDir(EQUIPMENT_DB_PATH);
+  fs.writeFileSync(EQUIPMENT_DB_PATH, JSON.stringify(records, null, 2), 'utf-8');
+};
+
+// Get equipment by ECode
+export const getEquipmentByCode = (eCode: number): EquipmentRecord | null => {
+  const records = loadEquipmentDatabase();
+  const record = records.find((r) => r.ECode === eCode);
+  if (record) {
+    // Ensure components array exists for backward compatibility
+    if (!record.components) {
+      record.components = [];
+    }
+    return record;
+  }
+  return null;
+};
+
+// Save or update equipment record
+export const saveEquipment = (equipment: EquipmentRecord): { success: boolean; message: string } => {
+  // Validation
+  if (equipment.ECode < 6000 || equipment.ECode > 6999) {
+    return { success: false, message: 'ECode must be between 6000 and 6999' };
+  }
+
+  if (!equipment.EName || equipment.EName.length > 20) {
+    return { success: false, message: 'EName must be provided and cannot exceed 20 characters' };
+  }
+
+  if (!equipment.EUnit || equipment.EUnit.length > 3) {
+    return { success: false, message: 'EUnit must be provided and cannot exceed 3 characters' };
+  }
+
+  if (equipment.ETVal < 0 || isNaN(equipment.ETVal)) {
+    return { success: false, message: 'ETVal must be a valid non-negative number' };
+  }
+
+  if (equipment.EDeprT <= 0 || isNaN(equipment.EDeprT)) {
+    return { success: false, message: 'EDeprT must be a valid positive number' };
+  }
+
+  if (equipment.DC < 0 || isNaN(equipment.DC)) {
+    return { success: false, message: 'DC must be a valid non-negative number' };
+  }
+
+  if (equipment.DP < 0 || isNaN(equipment.DP)) {
+    return { success: false, message: 'DP must be a valid non-negative number' };
+  }
+
+  // Validate components
+  if (!equipment.components || !Array.isArray(equipment.components)) {
+    return { success: false, message: 'Components must be an array' };
+  }
+
+  // Validate each component (allow empty array)
+  for (const component of equipment.components) {
+    if (component.type === 'labor' && (component.code < 1000 || component.code > 1999)) {
+      return { success: false, message: 'Labor code must be between 1000 and 1999' };
+    }
+    if (component.type === 'material' && (component.code < 2000 || component.code > 2999)) {
+      return { success: false, message: 'Material code must be between 2000 and 2999' };
+    }
+    if (component.quantity <= 0 || isNaN(component.quantity)) {
+      return { success: false, message: 'Component quantity must be a positive number' };
+    }
+  }
+
+  const records = loadEquipmentDatabase();
+  const index = records.findIndex((r) => r.ECode === equipment.ECode);
+
+  // Process components to ensure proper formatting
+  const processedComponents: EquipmentComponent[] = equipment.components.map((comp) => ({
+    code: parseInt(comp.code.toString(), 10),
+    quantity: parseFloat(comp.quantity.toFixed(2)),
+    type: comp.type,
+  }));
+
+  if (index >= 0) {
+    // Update existing record
+    records[index] = {
+      ...equipment,
+      ETVal: parseFloat(equipment.ETVal.toFixed(2)),
+      EDeprT: parseFloat(equipment.EDeprT.toFixed(2)),
+      DC: parseFloat(equipment.DC.toFixed(2)),
+      DP: parseFloat(equipment.DP.toFixed(2)),
+      components: processedComponents,
+    };
+    saveEquipmentDatabase(records);
+    return { success: true, message: 'Equipment record updated successfully' };
+  } else {
+    // Insert new record
+    records.push({
+      ...equipment,
+      ETVal: parseFloat(equipment.ETVal.toFixed(2)),
+      EDeprT: parseFloat(equipment.EDeprT.toFixed(2)),
+      DC: parseFloat(equipment.DC.toFixed(2)),
+      DP: parseFloat(equipment.DP.toFixed(2)),
+      components: processedComponents,
+    });
+    saveEquipmentDatabase(records);
+    return { success: true, message: 'Equipment record created successfully' };
+  }
+};
+
+// Get all equipment records
+export const getAllEquipment = (): EquipmentRecord[] => {
+  const records = loadEquipmentDatabase();
+  // Ensure components array exists for backward compatibility
+  return records.map((record) => ({
+    ...record,
+    components: record.components || [],
+  }));
 };
