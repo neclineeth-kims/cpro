@@ -4,6 +4,7 @@ import path from 'path';
 const LABOR_DB_PATH = path.join(process.cwd(), 'data', 'labor.json');
 const MATERIAL_DB_PATH = path.join(process.cwd(), 'data', 'material.json');
 const EQUIPMENT_DB_PATH = path.join(process.cwd(), 'data', 'equipment.json');
+const ANALYSIS_DB_PATH = path.join(process.cwd(), 'data', 'analysis.json');
 
 export interface LaborRecord {
   LCode: number;
@@ -34,6 +35,24 @@ export interface EquipmentRecord {
   DC: number;
   DP: number;
   components: EquipmentComponent[];
+}
+
+export interface AnalysisComponent {
+  code: number;
+  quantity: number;
+  type: 'labor' | 'material' | 'equipment';
+  DCA?: number; // Direct Cost Amount (for equipment only)
+  DPA?: number; // Depreciation Amount (for equipment only)
+}
+
+export interface AnalysisRecord {
+  ACode: number;
+  AName: string;
+  AUnit: string;
+  AVal: number;
+  DC: number;
+  DP: number;
+  components: AnalysisComponent[];
 }
 
 // Ensure data directory exists
@@ -326,6 +345,140 @@ export const saveEquipment = (equipment: EquipmentRecord): { success: boolean; m
 // Get all equipment records
 export const getAllEquipment = (): EquipmentRecord[] => {
   const records = loadEquipmentDatabase();
+  // Ensure components array exists for backward compatibility
+  return records.map((record) => ({
+    ...record,
+    components: record.components || [],
+  }));
+};
+
+// ========== ANALYSIS FUNCTIONS ==========
+
+// Load analysis database
+const loadAnalysisDatabase = (): AnalysisRecord[] => {
+  ensureDataDir(ANALYSIS_DB_PATH);
+  
+  if (!fs.existsSync(ANALYSIS_DB_PATH)) {
+    return [];
+  }
+
+  try {
+    const data = fs.readFileSync(ANALYSIS_DB_PATH, 'utf-8');
+    return JSON.parse(data);
+  } catch (error) {
+    console.error('Error loading analysis database:', error);
+    return [];
+  }
+};
+
+// Save analysis database
+const saveAnalysisDatabase = (records: AnalysisRecord[]) => {
+  ensureDataDir(ANALYSIS_DB_PATH);
+  fs.writeFileSync(ANALYSIS_DB_PATH, JSON.stringify(records, null, 2), 'utf-8');
+};
+
+// Get analysis by ACode
+export const getAnalysisByCode = (aCode: number): AnalysisRecord | null => {
+  const records = loadAnalysisDatabase();
+  const record = records.find((r) => r.ACode === aCode);
+  if (record) {
+    // Ensure components array exists for backward compatibility
+    if (!record.components) {
+      record.components = [];
+    }
+    return record;
+  }
+  return null;
+};
+
+// Save or update analysis record
+export const saveAnalysis = (analysis: AnalysisRecord): { success: boolean; message: string } => {
+  // Validation
+  if (analysis.ACode < 7000 || analysis.ACode > 7999) {
+    return { success: false, message: 'ACode must be between 7000 and 7999' };
+  }
+
+  if (!analysis.AName || analysis.AName.length > 20) {
+    return { success: false, message: 'AName must be provided and cannot exceed 20 characters' };
+  }
+
+  if (!analysis.AUnit || analysis.AUnit.length > 3) {
+    return { success: false, message: 'AUnit must be provided and cannot exceed 3 characters' };
+  }
+
+  if (analysis.AVal < 0 || isNaN(analysis.AVal)) {
+    return { success: false, message: 'AVal must be a valid non-negative number' };
+  }
+
+  if (analysis.DC < 0 || isNaN(analysis.DC)) {
+    return { success: false, message: 'DC must be a valid non-negative number' };
+  }
+
+  if (analysis.DP < 0 || isNaN(analysis.DP)) {
+    return { success: false, message: 'DP must be a valid non-negative number' };
+  }
+
+  // Validate components
+  if (!analysis.components || !Array.isArray(analysis.components)) {
+    return { success: false, message: 'Components must be an array' };
+  }
+
+  // Validate each component
+  for (const component of analysis.components) {
+    if (component.type === 'labor' && (component.code < 1000 || component.code > 1999)) {
+      return { success: false, message: 'Labor code must be between 1000 and 1999' };
+    }
+    if (component.type === 'material' && (component.code < 2000 || component.code > 2999)) {
+      return { success: false, message: 'Material code must be between 2000 and 2999' };
+    }
+    if (component.type === 'equipment' && (component.code < 6000 || component.code > 6999)) {
+      return { success: false, message: 'Equipment code must be between 6000 and 6999' };
+    }
+    if (component.quantity <= 0 || isNaN(component.quantity)) {
+      return { success: false, message: 'Component quantity must be a positive number' };
+    }
+  }
+
+  const records = loadAnalysisDatabase();
+  const index = records.findIndex((r) => r.ACode === analysis.ACode);
+
+  // Process components to ensure proper formatting
+  const processedComponents: AnalysisComponent[] = analysis.components.map((comp) => ({
+    code: parseInt(comp.code.toString(), 10),
+    quantity: parseFloat(comp.quantity.toFixed(2)),
+    type: comp.type,
+    DCA: comp.DCA !== undefined ? parseFloat(comp.DCA.toFixed(2)) : undefined,
+    DPA: comp.DPA !== undefined ? parseFloat(comp.DPA.toFixed(2)) : undefined,
+  }));
+
+  if (index >= 0) {
+    // Update existing record
+    records[index] = {
+      ...analysis,
+      AVal: parseFloat(analysis.AVal.toFixed(2)),
+      DC: parseFloat(analysis.DC.toFixed(2)),
+      DP: parseFloat(analysis.DP.toFixed(2)),
+      components: processedComponents,
+    };
+    saveAnalysisDatabase(records);
+    return { success: true, message: 'Analysis record updated successfully' };
+  } else {
+    // Insert new record
+    records.push({
+      ...analysis,
+      AVal: parseFloat(analysis.AVal.toFixed(2)),
+      DC: parseFloat(analysis.DC.toFixed(2)),
+      DP: parseFloat(analysis.DP.toFixed(2)),
+      components: processedComponents,
+    });
+    saveAnalysisDatabase(records);
+    return { success: true, message: 'Analysis record created successfully' };
+  }
+};
+
+// Get all analysis records
+export const getAllAnalysis = (): AnalysisRecord[] => {
+  const records = loadAnalysisDatabase();
   // Ensure components array exists for backward compatibility
   return records.map((record) => ({
     ...record,

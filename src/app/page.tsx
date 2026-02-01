@@ -24,7 +24,7 @@ export default function Home() {
           <h2 className="text-xl font-bold text-black dark:text-zinc-50 mb-2">
             Input Values
           </h2>
-          <div className="flex flex-col gap-4 sm:flex-row w-full sm:w-auto">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full sm:w-auto">
             <a
               className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-6 text-white transition-colors hover:bg-blue-700 sm:w-[200px]"
               href="/labor"
@@ -42,6 +42,12 @@ export default function Home() {
               href="/equipment"
             >
               Equipment Rates Input
+            </a>
+            <a
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-orange-600 px-6 text-white transition-colors hover:bg-orange-700 sm:w-[200px]"
+              href="/analysis"
+            >
+              Analysis Rates Input
             </a>
           </div>
           <div className="mt-8 pt-8 border-t border-zinc-300 dark:border-zinc-700 w-full">

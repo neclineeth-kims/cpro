@@ -29,7 +29,7 @@ export default function DisplayPage() {
           </p>
         </div>
         <div className="flex flex-col gap-4 text-base font-medium w-full sm:w-auto">
-          <div className="flex flex-col gap-4 sm:flex-row w-full sm:w-auto">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full sm:w-auto">
             <a
               className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-6 text-white transition-colors hover:bg-blue-700 sm:w-[200px]"
               href="/display/labor"
@@ -47,6 +47,12 @@ export default function DisplayPage() {
               href="/display/equipment"
             >
               Equipment Rates Display
+            </a>
+            <a
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-orange-600 px-6 text-white transition-colors hover:bg-orange-700 sm:w-[200px]"
+              href="/display/analysis"
+            >
+              Analysis Rates Display
             </a>
           </div>
         </div>
