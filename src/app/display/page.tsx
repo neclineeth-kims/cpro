@@ -25,7 +25,7 @@ export default function DisplayPage() {
             Display Values
           </h1>
           <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            View labor rates, material costs, and equipment analysis.
+            View labor rates, material costs, equipment analysis, and unit rate analysis.
           </p>
         </div>
         <div className="flex flex-col gap-4 text-base font-medium w-full sm:w-auto">
@@ -53,6 +53,12 @@ export default function DisplayPage() {
               href="/display/analysis"
             >
               Analysis Rates Display
+            </a>
+            <a
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-teal-600 px-6 text-white transition-colors hover:bg-teal-700 sm:w-[200px]"
+              href="/display/unit-rate-analysis"
+            >
+              Unit Rate Analysis Per Unit
             </a>
           </div>
         </div>

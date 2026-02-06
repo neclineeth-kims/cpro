@@ -20,44 +20,19 @@ export default function Home() {
             Manage labor rates, material costs, and unit cost analysis for construction projects.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium w-full sm:w-auto">
-          <h2 className="text-xl font-bold text-black dark:text-zinc-50 mb-2">
+        <div className="flex flex-col gap-6 text-base font-medium w-full sm:w-auto">
+          <a
+            className="flex h-16 w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-8 text-white transition-colors hover:bg-blue-700 shadow-lg text-lg font-semibold sm:w-[300px]"
+            href="/input"
+          >
             Input Values
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full sm:w-auto">
-            <a
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-6 text-white transition-colors hover:bg-blue-700 sm:w-[200px]"
-              href="/labor"
-            >
-              Labor Rates Input
-            </a>
-            <a
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-green-600 px-6 text-white transition-colors hover:bg-green-700 sm:w-[200px]"
-              href="/material"
-            >
-              Material Rates Input
-            </a>
-            <a
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-purple-600 px-6 text-white transition-colors hover:bg-purple-700 sm:w-[200px]"
-              href="/equipment"
-            >
-              Equipment Rates Input
-            </a>
-            <a
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-orange-600 px-6 text-white transition-colors hover:bg-orange-700 sm:w-[200px]"
-              href="/analysis"
-            >
-              Analysis Rates Input
-            </a>
-          </div>
-          <div className="mt-8 pt-8 border-t border-zinc-300 dark:border-zinc-700 w-full">
-            <a
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-zinc-600 px-6 text-white transition-colors hover:bg-zinc-700 sm:w-[200px]"
-              href="/display"
-            >
-              View Displays
-            </a>
-          </div>
+          </a>
+          <a
+            className="flex h-16 w-full items-center justify-center gap-2 rounded-full bg-green-600 px-8 text-white transition-colors hover:bg-green-700 shadow-lg text-lg font-semibold sm:w-[300px]"
+            href="/display"
+          >
+            Display Values
+          </a>
         </div>
       </main>
     </div>
