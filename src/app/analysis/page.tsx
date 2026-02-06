@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, FormEvent, ChangeEvent, useEffect } from 'react';
+import { formatNumber } from '@/lib/format';
 
 interface AnalysisData {
   ACode: string;
@@ -15,6 +16,7 @@ interface ComponentItem {
   type: 'labor' | 'material' | 'equipment';
   DCA?: number;
   DPA?: number;
+  calculatedValue?: number; // LValue × quantity for labor, MValue × quantity for material
 }
 
 interface LaborRecord {
@@ -63,15 +65,14 @@ export default function AnalysisInputPage() {
       let dc = 0;
       let dp = 0;
 
-      // Calculate Direct Cost and Depreciation from components
-      const componentPromises = components
-        .filter((comp) => comp.code && comp.quantity)
-        .map(async (component) => {
+      // Calculate Direct Cost and Depreciation from components, and update component calculated values
+      const updatedComponents = await Promise.all(
+        components.map(async (component) => {
           const code = parseInt(component.code, 10);
           const quantity = parseFloat(component.quantity);
 
           if (isNaN(code) || isNaN(quantity) || quantity <= 0) {
-            return { dc: 0, dp: 0 };
+            return { ...component, calculatedValue: undefined };
           }
 
           try {
@@ -79,38 +80,52 @@ export default function AnalysisInputPage() {
               const response = await fetch(`/api/labor?lCode=${code}`);
               const result = await response.json();
               if (result.data) {
-                const value = result.data.LValue * quantity;
-                return { dc: value, dp: 0 };
+                const calculatedValue = result.data.LValue * quantity;
+                dc += calculatedValue;
+                return { ...component, calculatedValue };
               }
             } else if (component.type === 'material' && code >= 2000 && code <= 2999) {
               const response = await fetch(`/api/material?mCode=${code}`);
               const result = await response.json();
               if (result.data) {
-                const value = result.data.MValue * quantity;
-                return { dc: value, dp: 0 };
+                const calculatedValue = result.data.MValue * quantity;
+                dc += calculatedValue;
+                return { ...component, calculatedValue };
               }
             } else if (component.type === 'equipment' && code >= 6000 && code <= 6999) {
               const response = await fetch(`/api/equipment?eCode=${code}`);
               const result = await response.json();
               if (result.data) {
                 const equipment: EquipmentRecord = result.data;
-                const dca = equipment.DC * quantity;
+                // Equipment Direct Cost = quantity × DC (Direct Cost from equipment record)
+                const calculatedValue = equipment.DC * quantity;
+                // DC includes equipment DC × quantity
+                dc += calculatedValue;
+                // DP comes from equipment depreciation DP × quantity
                 const dpa = equipment.DP * quantity;
-                return { dc: dca, dp: dpa };
+                dp += dpa;
+                return { ...component, calculatedValue, DCA: calculatedValue, DPA: dpa };
               }
             }
           } catch (error) {
             console.error('Error fetching component value:', error);
           }
-          return { dc: 0, dp: 0 };
-        });
+          return { ...component, calculatedValue: undefined };
+        })
+      );
 
-      const componentValues = await Promise.all(componentPromises);
-      
-      componentValues.forEach(({ dc: dcValue, dp: dpValue }) => {
-        dc += dcValue;
-        dp += dpValue;
+      // Only update components if calculated values have changed
+      const hasChanged = updatedComponents.some((updated, index) => {
+        const current = components[index];
+        if (!current) return true;
+        return updated.calculatedValue !== current.calculatedValue ||
+               updated.DCA !== current.DCA ||
+               updated.DPA !== current.DPA;
       });
+
+      if (hasChanged) {
+        setComponents(updatedComponents);
+      }
 
       setDirectCost(parseFloat(dc.toFixed(2)));
       setDepreciation(parseFloat(dp.toFixed(2)));
@@ -118,7 +133,8 @@ export default function AnalysisInputPage() {
     };
 
     calculateValues();
-  }, [components]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [components.map(c => `${c.code}-${c.quantity}-${c.type}`).join(',')]);
 
   // Handle ACode input and check if it exists
   const handleACodeChange = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -295,12 +311,16 @@ export default function AnalysisInputPage() {
                 const result = await response.json();
                 if (result.data) {
                   const equipment: EquipmentRecord = result.data;
+                  // DCA = DC × quantity (Direct Cost of equipment)
+                  const dca = equipment.DC * quantity;
+                  // DPA = DP × quantity (Depreciation)
+                  const dpa = equipment.DP * quantity;
                   return {
                     code: parseInt(comp.code, 10),
                     quantity: parseFloat(comp.quantity),
                     type: comp.type,
-                    DCA: parseFloat((equipment.DC * quantity).toFixed(2)),
-                    DPA: parseFloat((equipment.DP * quantity).toFixed(2)),
+                    DCA: parseFloat(dca.toFixed(2)),
+                    DPA: parseFloat(dpa.toFixed(2)),
                   };
                 }
               } catch (error) {
@@ -534,6 +554,9 @@ export default function AnalysisInputPage() {
                         <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-left text-sm font-semibold text-black dark:text-zinc-50">
                           Quantity
                         </th>
+                        <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-right text-sm font-semibold text-black dark:text-zinc-50">
+                          Value
+                        </th>
                         <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-left text-sm font-semibold text-black dark:text-zinc-50">
                           Action
                         </th>
@@ -579,6 +602,19 @@ export default function AnalysisInputPage() {
                               placeholder="1.5"
                             />
                           </td>
+                          <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-right">
+                            {component.calculatedValue !== undefined ? (
+                              <span className="text-sm font-semibold text-black dark:text-zinc-50">
+                                {formatNumber(component.calculatedValue, 2)}
+                              </span>
+                            ) : component.type === 'equipment' && component.DCA !== undefined ? (
+                              <span className="text-sm font-semibold text-black dark:text-zinc-50">
+                                {formatNumber(component.DCA, 2)}
+                              </span>
+                            ) : (
+                              <span className="text-sm text-zinc-400">-</span>
+                            )}
+                          </td>
                           <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-2">
                             <button
                               type="button"
@@ -609,15 +645,15 @@ export default function AnalysisInputPage() {
               </h3>
               <div className="flex justify-between items-center py-2 border-b border-zinc-300 dark:border-zinc-700">
                 <span className="text-black dark:text-zinc-50 font-medium">Direct Cost (DC):</span>
-                <span className="text-black dark:text-zinc-50 font-semibold">{directCost.toFixed(2)}</span>
+                <span className="text-black dark:text-zinc-50 font-semibold text-right">{formatNumber(directCost, 2)}</span>
               </div>
               <div className="flex justify-between items-center py-2 border-b border-zinc-300 dark:border-zinc-700">
                 <span className="text-black dark:text-zinc-50 font-medium">Depreciation (DP):</span>
-                <span className="text-black dark:text-zinc-50 font-semibold">{depreciation.toFixed(2)}</span>
+                <span className="text-black dark:text-zinc-50 font-semibold text-right">{formatNumber(depreciation, 2)}</span>
               </div>
               <div className="flex justify-between items-center py-2">
                 <span className="text-black dark:text-zinc-50 font-bold text-lg">Analysis Price:</span>
-                <span className="text-orange-600 dark:text-orange-400 font-bold text-lg">{analysisPrice.toFixed(2)}</span>
+                <span className="text-orange-600 dark:text-orange-400 font-bold text-lg text-right">{formatNumber(analysisPrice, 2)}</span>
               </div>
             </div>
 

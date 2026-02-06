@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, FormEvent, ChangeEvent, useEffect } from 'react';
+import { formatNumber } from '@/lib/format';
 
 interface EquipmentData {
   ECode: string;
@@ -594,15 +595,15 @@ export default function EquipmentInputPage() {
               </h3>
               <div className="flex justify-between items-center py-2 border-b border-zinc-300 dark:border-zinc-700">
                 <span className="text-black dark:text-zinc-50 font-medium">Direct Cost (DC):</span>
-                <span className="text-black dark:text-zinc-50 font-semibold">{directCost.toFixed(2)}</span>
+                <span className="text-black dark:text-zinc-50 font-semibold text-right">{formatNumber(directCost, 2)}</span>
               </div>
               <div className="flex justify-between items-center py-2 border-b border-zinc-300 dark:border-zinc-700">
                 <span className="text-black dark:text-zinc-50 font-medium">Depreciation (DP):</span>
-                <span className="text-black dark:text-zinc-50 font-semibold">{depreciation.toFixed(2)}</span>
+                <span className="text-black dark:text-zinc-50 font-semibold text-right">{formatNumber(depreciation, 2)}</span>
               </div>
               <div className="flex justify-between items-center py-2">
                 <span className="text-black dark:text-zinc-50 font-bold text-lg">Equipment Price:</span>
-                <span className="text-purple-600 dark:text-purple-400 font-bold text-lg">{equipmentPrice.toFixed(2)}</span>
+                <span className="text-purple-600 dark:text-purple-400 font-bold text-lg text-right">{formatNumber(equipmentPrice, 2)}</span>
               </div>
             </div>
 

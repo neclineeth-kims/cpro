@@ -1,6 +1,21 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { formatNumber } from '@/lib/format';
+
+interface LaborRecord {
+  LCode: number;
+  LName: string;
+  LUnit: string;
+  LValue: number;
+}
+
+interface MaterialRecord {
+  MCode: number;
+  MName: string;
+  MUnit: string;
+  MValue: number;
+}
 
 interface AnalysisComponent {
   code: number;
@@ -22,13 +37,21 @@ interface AnalysisRecord {
 
 export default function AnalysisDisplayPage() {
   const [analysisData, setAnalysisData] = useState<AnalysisRecord[]>([]);
+  const [laborData, setLaborData] = useState<LaborRecord[]>([]);
+  const [materialData, setMaterialData] = useState<MaterialRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/analysis')
-      .then((res) => res.json())
-      .then((data) => {
-        setAnalysisData(data.data || []);
+    // Fetch all required data
+    Promise.all([
+      fetch('/api/analysis').then((res) => res.json()),
+      fetch('/api/labor').then((res) => res.json()),
+      fetch('/api/material').then((res) => res.json()),
+    ])
+      .then(([analysisResult, laborResult, materialResult]) => {
+        setAnalysisData(analysisResult.data || []);
+        setLaborData(laborResult.data || []);
+        setMaterialData(materialResult.data || []);
         setLoading(false);
       })
       .catch((error) => {
@@ -36,6 +59,29 @@ export default function AnalysisDisplayPage() {
         setLoading(false);
       });
   }, []);
+
+  // Helper function to get DCA for a component
+  const getComponentDCA = (component: AnalysisComponent): number | undefined => {
+    // If DCA is already stored, use it
+    if (component.DCA !== undefined) {
+      return component.DCA;
+    }
+
+    // Calculate DCA for labor and material
+    if (component.type === 'labor') {
+      const labor = laborData.find((l) => l.LCode === component.code);
+      if (labor) {
+        return labor.LValue * component.quantity;
+      }
+    } else if (component.type === 'material') {
+      const material = materialData.find((m) => m.MCode === component.code);
+      if (material) {
+        return material.MValue * component.quantity;
+      }
+    }
+
+    return undefined;
+  };
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-black py-12 px-4 sm:px-6 lg:px-8">
@@ -84,7 +130,7 @@ export default function AnalysisDisplayPage() {
                     </div>
                     <div>
                       <div className="text-xs text-zinc-500 dark:text-zinc-400 mb-1">AVal</div>
-                      <div className="text-sm font-semibold text-black dark:text-zinc-50">{item.AVal.toFixed(2)}</div>
+                      <div className="text-sm font-semibold text-black dark:text-zinc-50 text-right">{formatNumber(item.AVal, 2)}</div>
                     </div>
                   </div>
 
@@ -102,19 +148,17 @@ export default function AnalysisDisplayPage() {
                               <th className="border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-left text-xs font-semibold text-black dark:text-zinc-50">
                                 Code
                               </th>
-                              <th className="border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-left text-xs font-semibold text-black dark:text-zinc-50">
-                                Quantity
-                              </th>
-                              {item.components.some(c => c.DCA !== undefined) && (
-                                <>
-                                  <th className="border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-left text-xs font-semibold text-black dark:text-zinc-50">
+                                  <th className="border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-right text-xs font-semibold text-black dark:text-zinc-50">
+                                    Quantity
+                                  </th>
+                                  <th className="border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-right text-xs font-semibold text-black dark:text-zinc-50">
                                     DCA
                                   </th>
-                                  <th className="border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-left text-xs font-semibold text-black dark:text-zinc-50">
-                                    DPA
-                                  </th>
-                                </>
-                              )}
+                                  {item.components.some(c => c.DPA !== undefined) && (
+                                    <th className="border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-right text-xs font-semibold text-black dark:text-zinc-50">
+                                      DPA
+                                    </th>
+                                  )}
                             </tr>
                           </thead>
                           <tbody>
@@ -129,19 +173,17 @@ export default function AnalysisDisplayPage() {
                                 <td className="border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs text-black dark:text-zinc-50">
                                   {comp.code}
                                 </td>
-                                <td className="border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs text-black dark:text-zinc-50">
-                                  {comp.quantity.toFixed(2)}
-                                </td>
-                                {item.components.some(c => c.DCA !== undefined) && (
-                                  <>
-                                    <td className="border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs text-black dark:text-zinc-50">
-                                      {comp.DCA !== undefined ? comp.DCA.toFixed(2) : '-'}
+                                    <td className="border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs text-black dark:text-zinc-50 text-right">
+                                      {formatNumber(comp.quantity, 2)}
                                     </td>
-                                    <td className="border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs text-black dark:text-zinc-50">
-                                      {comp.DPA !== undefined ? comp.DPA.toFixed(2) : '-'}
+                                    <td className="border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs text-black dark:text-zinc-50 text-right">
+                                      {getComponentDCA(comp) !== undefined ? formatNumber(getComponentDCA(comp)!, 2) : '-'}
                                     </td>
-                                  </>
-                                )}
+                                    {item.components.some(c => c.DPA !== undefined) && (
+                                      <td className="border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs text-black dark:text-zinc-50 text-right">
+                                        {comp.DPA !== undefined ? formatNumber(comp.DPA, 2) : '-'}
+                                      </td>
+                                    )}
                               </tr>
                             ))}
                           </tbody>
@@ -158,15 +200,15 @@ export default function AnalysisDisplayPage() {
                   <div className="bg-zinc-50 dark:bg-zinc-800 rounded-lg p-4 space-y-2">
                     <div className="flex justify-between items-center">
                       <span className="text-sm text-black dark:text-zinc-50 font-medium">Direct Cost (DC):</span>
-                      <span className="text-sm text-black dark:text-zinc-50 font-semibold">{item.DC.toFixed(2)}</span>
+                      <span className="text-sm text-black dark:text-zinc-50 font-semibold text-right">{formatNumber(item.DC, 2)}</span>
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-sm text-black dark:text-zinc-50 font-medium">Depreciation (DP):</span>
-                      <span className="text-sm text-black dark:text-zinc-50 font-semibold">{item.DP.toFixed(2)}</span>
+                      <span className="text-sm text-black dark:text-zinc-50 font-semibold text-right">{formatNumber(item.DP, 2)}</span>
                     </div>
                     <div className="flex justify-between items-center pt-2 border-t border-zinc-300 dark:border-zinc-700">
                       <span className="text-base text-black dark:text-zinc-50 font-bold">Analysis Price:</span>
-                      <span className="text-base text-orange-600 dark:text-orange-400 font-bold">{(item.DC + item.DP).toFixed(2)}</span>
+                      <span className="text-base text-orange-600 dark:text-orange-400 font-bold text-right">{formatNumber(item.DC + item.DP, 2)}</span>
                     </div>
                   </div>
                 </div>

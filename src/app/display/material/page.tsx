@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { formatNumber } from '@/lib/format';
 
 interface MaterialRecord {
   MCode: number;
@@ -67,9 +68,9 @@ export default function MaterialDisplayPage() {
                     <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-left text-sm font-semibold text-black dark:text-zinc-50">
                       Unit
                     </th>
-                    <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-left text-sm font-semibold text-black dark:text-zinc-50">
-                      Value
-                    </th>
+                        <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-right text-sm font-semibold text-black dark:text-zinc-50">
+                          Value
+                        </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -87,9 +88,9 @@ export default function MaterialDisplayPage() {
                       <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-sm text-black dark:text-zinc-50">
                         {item.MUnit}
                       </td>
-                      <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-sm text-black dark:text-zinc-50">
-                        {item.MValue.toFixed(2)}
-                      </td>
+                          <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-sm text-black dark:text-zinc-50 text-right">
+                            {formatNumber(item.MValue, 2)}
+                          </td>
                     </tr>
                   ))}
                 </tbody>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { formatNumber } from '@/lib/format';
 
 interface AnalysisRecord {
   ACode: number;
@@ -98,13 +99,13 @@ export default function UnitRateAnalysisPage() {
                     <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-3 text-left text-sm font-semibold text-black dark:text-zinc-50">
                       AUnit
                     </th>
-                    <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-3 text-left text-sm font-semibold text-black dark:text-zinc-50">
+                    <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-3 text-right text-sm font-semibold text-black dark:text-zinc-50">
                       URDir
                     </th>
-                    <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-3 text-left text-sm font-semibold text-black dark:text-zinc-50">
+                    <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-3 text-right text-sm font-semibold text-black dark:text-zinc-50">
                       URDep
                     </th>
-                    <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-3 text-left text-sm font-semibold text-black dark:text-zinc-50">
+                    <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-3 text-right text-sm font-semibold text-black dark:text-zinc-50">
                       URTot
                     </th>
                   </tr>
@@ -124,14 +125,14 @@ export default function UnitRateAnalysisPage() {
                       <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-3 text-sm text-black dark:text-zinc-50">
                         {item.AUnit}
                       </td>
-                      <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-3 text-sm text-black dark:text-zinc-50">
-                        {item.URDir.toFixed(4)}
+                      <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-3 text-sm text-black dark:text-zinc-50 text-right">
+                        {formatNumber(item.URDir, 4)}
                       </td>
-                      <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-3 text-sm text-black dark:text-zinc-50">
-                        {item.URDep.toFixed(4)}
+                      <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-3 text-sm text-black dark:text-zinc-50 text-right">
+                        {formatNumber(item.URDep, 4)}
                       </td>
-                      <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-3 text-sm font-semibold text-orange-600 dark:text-orange-400">
-                        {item.URTot.toFixed(4)}
+                      <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-3 text-sm font-semibold text-orange-600 dark:text-orange-400 text-right">
+                        {formatNumber(item.URTot, 4)}
                       </td>
                     </tr>
                   ))}

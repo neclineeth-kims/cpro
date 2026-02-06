@@ -5,6 +5,7 @@ const LABOR_DB_PATH = path.join(process.cwd(), 'data', 'labor.json');
 const MATERIAL_DB_PATH = path.join(process.cwd(), 'data', 'material.json');
 const EQUIPMENT_DB_PATH = path.join(process.cwd(), 'data', 'equipment.json');
 const ANALYSIS_DB_PATH = path.join(process.cwd(), 'data', 'analysis.json');
+const BILL_OF_QUANTITY_DB_PATH = path.join(process.cwd(), 'data', 'bill-of-quantity.json');
 
 export interface LaborRecord {
   LCode: number;
@@ -53,6 +54,24 @@ export interface AnalysisRecord {
   DC: number;
   DP: number;
   components: AnalysisComponent[];
+}
+
+export interface BillOfQuantityComponent {
+  code: number;
+  quantity: number;
+  type: 'analysis';
+  DCA?: number; // Direct Cost Amount from equipment in analysis
+  DPA?: number; // Depreciation Amount from equipment in analysis
+}
+
+export interface BillOfQuantityRecord {
+  BCode: number;
+  BName: string;
+  BUnit: string;
+  BVal: number;
+  DC: number;
+  DP: number;
+  components: BillOfQuantityComponent[];
 }
 
 // Ensure data directory exists
@@ -479,6 +498,134 @@ export const saveAnalysis = (analysis: AnalysisRecord): { success: boolean; mess
 // Get all analysis records
 export const getAllAnalysis = (): AnalysisRecord[] => {
   const records = loadAnalysisDatabase();
+  // Ensure components array exists for backward compatibility
+  return records.map((record) => ({
+    ...record,
+    components: record.components || [],
+  }));
+};
+
+// ========== BILL OF QUANTITY FUNCTIONS ==========
+
+// Load bill of quantity database
+const loadBillOfQuantityDatabase = (): BillOfQuantityRecord[] => {
+  ensureDataDir(BILL_OF_QUANTITY_DB_PATH);
+  
+  if (!fs.existsSync(BILL_OF_QUANTITY_DB_PATH)) {
+    return [];
+  }
+
+  try {
+    const data = fs.readFileSync(BILL_OF_QUANTITY_DB_PATH, 'utf-8');
+    return JSON.parse(data);
+  } catch (error) {
+    console.error('Error loading bill of quantity database:', error);
+    return [];
+  }
+};
+
+// Save bill of quantity database
+const saveBillOfQuantityDatabase = (records: BillOfQuantityRecord[]) => {
+  ensureDataDir(BILL_OF_QUANTITY_DB_PATH);
+  fs.writeFileSync(BILL_OF_QUANTITY_DB_PATH, JSON.stringify(records, null, 2), 'utf-8');
+};
+
+// Get bill of quantity by BCode
+export const getBillOfQuantityByCode = (bCode: number): BillOfQuantityRecord | null => {
+  const records = loadBillOfQuantityDatabase();
+  const record = records.find((r) => r.BCode === bCode);
+  if (record) {
+    // Ensure components array exists for backward compatibility
+    if (!record.components) {
+      record.components = [];
+    }
+    return record;
+  }
+  return null;
+};
+
+// Save or update bill of quantity record
+export const saveBillOfQuantity = (billOfQuantity: BillOfQuantityRecord): { success: boolean; message: string } => {
+  // Validation
+  if (billOfQuantity.BCode < 9000 || billOfQuantity.BCode > 9999) {
+    return { success: false, message: 'BCode must be between 9000 and 9999' };
+  }
+
+  if (!billOfQuantity.BName || billOfQuantity.BName.length > 30) {
+    return { success: false, message: 'BName must be provided and cannot exceed 30 characters' };
+  }
+
+  if (!billOfQuantity.BUnit || billOfQuantity.BUnit.length > 3) {
+    return { success: false, message: 'BUnit must be provided and cannot exceed 3 characters' };
+  }
+
+  if (billOfQuantity.BVal < 0 || isNaN(billOfQuantity.BVal)) {
+    return { success: false, message: 'BVal must be a valid non-negative number' };
+  }
+
+  if (billOfQuantity.DC < 0 || isNaN(billOfQuantity.DC)) {
+    return { success: false, message: 'DC must be a valid non-negative number' };
+  }
+
+  if (billOfQuantity.DP < 0 || isNaN(billOfQuantity.DP)) {
+    return { success: false, message: 'DP must be a valid non-negative number' };
+  }
+
+  // Validate components
+  if (!billOfQuantity.components || !Array.isArray(billOfQuantity.components)) {
+    return { success: false, message: 'Components must be an array' };
+  }
+
+  // Validate each component
+  for (const component of billOfQuantity.components) {
+    if (component.type !== 'analysis' || component.code < 7000 || component.code > 7999) {
+      return { success: false, message: 'Component code must be an analysis code between 7000 and 7999' };
+    }
+    if (component.quantity <= 0 || isNaN(component.quantity)) {
+      return { success: false, message: 'Component quantity must be a positive number' };
+    }
+  }
+
+  const records = loadBillOfQuantityDatabase();
+  const index = records.findIndex((r) => r.BCode === billOfQuantity.BCode);
+
+  // Process components to ensure proper formatting
+  const processedComponents: BillOfQuantityComponent[] = billOfQuantity.components.map((comp) => ({
+    code: parseInt(comp.code.toString(), 10),
+    quantity: parseFloat(comp.quantity.toFixed(2)),
+    type: comp.type,
+    DCA: comp.DCA !== undefined ? parseFloat(comp.DCA.toFixed(2)) : undefined,
+    DPA: comp.DPA !== undefined ? parseFloat(comp.DPA.toFixed(2)) : undefined,
+  }));
+
+  if (index >= 0) {
+    // Update existing record
+    records[index] = {
+      ...billOfQuantity,
+      BVal: parseFloat(billOfQuantity.BVal.toFixed(2)),
+      DC: parseFloat(billOfQuantity.DC.toFixed(2)),
+      DP: parseFloat(billOfQuantity.DP.toFixed(2)),
+      components: processedComponents,
+    };
+    saveBillOfQuantityDatabase(records);
+    return { success: true, message: 'Bill of Quantity record updated successfully' };
+  } else {
+    // Insert new record
+    records.push({
+      ...billOfQuantity,
+      BVal: parseFloat(billOfQuantity.BVal.toFixed(2)),
+      DC: parseFloat(billOfQuantity.DC.toFixed(2)),
+      DP: parseFloat(billOfQuantity.DP.toFixed(2)),
+      components: processedComponents,
+    });
+    saveBillOfQuantityDatabase(records);
+    return { success: true, message: 'Bill of Quantity record created successfully' };
+  }
+};
+
+// Get all bill of quantity records
+export const getAllBillOfQuantity = (): BillOfQuantityRecord[] => {
+  const records = loadBillOfQuantityDatabase();
   // Ensure components array exists for backward compatibility
   return records.map((record) => ({
     ...record,
