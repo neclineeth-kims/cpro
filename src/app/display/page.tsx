@@ -60,6 +60,18 @@ export default function DisplayPage() {
             >
               Unit Rate Analysis per unit
             </a>
+            <a
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-teal-600 px-6 text-white transition-colors hover:bg-teal-700 sm:w-[200px]"
+              href="/display/boq"
+            >
+              BOQ Display
+            </a>
+            <a
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-cyan-600 px-6 text-white transition-colors hover:bg-cyan-700 sm:w-[200px]"
+              href="/display/project-summary"
+            >
+              Project Summary
+            </a>
           </div>
         </div>
       </main>

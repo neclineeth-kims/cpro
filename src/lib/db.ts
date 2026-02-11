@@ -5,6 +5,7 @@ const LABOR_DB_PATH = path.join(process.cwd(), 'data', 'labor.json');
 const MATERIAL_DB_PATH = path.join(process.cwd(), 'data', 'material.json');
 const EQUIPMENT_DB_PATH = path.join(process.cwd(), 'data', 'equipment.json');
 const ANALYSIS_DB_PATH = path.join(process.cwd(), 'data', 'analysis.json');
+const BOQ_DB_PATH = path.join(process.cwd(), 'data', 'boq.json');
 
 export interface LaborRecord {
   LCode: number;
@@ -53,6 +54,30 @@ export interface AnalysisRecord {
   DC: number;
   DP: number;
   components: AnalysisComponent[];
+}
+
+export interface BOQComponent {
+  code: number;
+  quantity: number;
+  type: 'analysis' | 'labor' | 'material' | 'equipment';
+}
+
+export interface BOQRecord {
+  BCode: number;
+  BDef: string;
+  BUnit: string;
+  BQty: number;
+  components: BOQComponent[];
+}
+
+export interface ProjectSummary {
+  totalCost: number;
+  totalDC: number;
+  totalDP: number;
+  laborSummary: { code: number; name: string; unit: string; totalHours: number }[];
+  materialSummary: { code: number; name: string; unit: string; totalQty: number }[];
+  equipmentSummary: { code: number; name: string; unit: string; totalHours: number; totalDC: number; totalDP: number; totalCost: number }[];
+  boqItems: { code: number; def: string; unit: string; qty: number; unitCost: number; totalCost: number }[];
 }
 
 // Ensure data directory exists
@@ -484,4 +509,297 @@ export const getAllAnalysis = (): AnalysisRecord[] => {
     ...record,
     components: record.components || [],
   }));
+};
+
+// ========== BOQ FUNCTIONS ==========
+
+// Load BOQ database
+const loadBOQDatabase = (): BOQRecord[] => {
+  ensureDataDir(BOQ_DB_PATH);
+  
+  if (!fs.existsSync(BOQ_DB_PATH)) {
+    return [];
+  }
+
+  try {
+    const data = fs.readFileSync(BOQ_DB_PATH, 'utf-8');
+    return JSON.parse(data);
+  } catch (error) {
+    console.error('Error loading BOQ database:', error);
+    return [];
+  }
+};
+
+// Save BOQ database
+const saveBOQDatabase = (records: BOQRecord[]) => {
+  ensureDataDir(BOQ_DB_PATH);
+  fs.writeFileSync(BOQ_DB_PATH, JSON.stringify(records, null, 2), 'utf-8');
+};
+
+// Get BOQ by BCode
+export const getBOQByCode = (bCode: number): BOQRecord | null => {
+  const records = loadBOQDatabase();
+  const record = records.find((r) => r.BCode === bCode);
+  if (record) {
+    if (!record.components) {
+      record.components = [];
+    }
+    return record;
+  }
+  return null;
+};
+
+// Save or update BOQ record
+export const saveBOQ = (boq: BOQRecord): { success: boolean; message: string } => {
+  if (boq.BCode < 9000 || boq.BCode > 9999) {
+    return { success: false, message: 'BCode must be between 9000 and 9999' };
+  }
+
+  if (!boq.BDef || boq.BDef.length > 30) {
+    return { success: false, message: 'BDef must be provided and cannot exceed 30 characters' };
+  }
+
+  if (!boq.BUnit || boq.BUnit.length > 3) {
+    return { success: false, message: 'BUnit must be provided and cannot exceed 3 characters' };
+  }
+
+  if (boq.BQty < 0 || isNaN(boq.BQty)) {
+    return { success: false, message: 'BQty must be a valid non-negative number' };
+  }
+
+  if (!boq.components || !Array.isArray(boq.components)) {
+    return { success: false, message: 'Components must be an array' };
+  }
+
+  for (const component of boq.components) {
+    if (component.type === 'labor' && (component.code < 1000 || component.code > 1999)) {
+      return { success: false, message: 'Labor code must be between 1000 and 1999' };
+    }
+    if (component.type === 'material' && (component.code < 2000 || component.code > 2999)) {
+      return { success: false, message: 'Material code must be between 2000 and 2999' };
+    }
+    if (component.type === 'equipment' && (component.code < 6000 || component.code > 6999)) {
+      return { success: false, message: 'Equipment code must be between 6000 and 6999' };
+    }
+    if (component.type === 'analysis' && (component.code < 7000 || component.code > 7999)) {
+      return { success: false, message: 'Analysis code must be between 7000 and 7999' };
+    }
+    if (component.quantity <= 0 || isNaN(component.quantity)) {
+      return { success: false, message: 'Component quantity must be a positive number' };
+    }
+  }
+
+  const records = loadBOQDatabase();
+  const index = records.findIndex((r) => r.BCode === boq.BCode);
+
+  const processedComponents: BOQComponent[] = boq.components.map((comp) => ({
+    code: parseInt(comp.code.toString(), 10),
+    quantity: parseFloat(comp.quantity.toFixed(4)),
+    type: comp.type,
+  }));
+
+  const processedRecord: BOQRecord = {
+    BCode: boq.BCode,
+    BDef: boq.BDef.trim(),
+    BUnit: boq.BUnit.trim(),
+    BQty: parseFloat(boq.BQty.toFixed(4)),
+    components: processedComponents,
+  };
+
+  if (index >= 0) {
+    records[index] = processedRecord;
+    saveBOQDatabase(records);
+    return { success: true, message: 'BOQ record updated successfully' };
+  } else {
+    records.push(processedRecord);
+    saveBOQDatabase(records);
+    return { success: true, message: 'BOQ record created successfully' };
+  }
+};
+
+// Get all BOQ records
+export const getAllBOQ = (): BOQRecord[] => {
+  const records = loadBOQDatabase();
+  return records.map((record) => ({
+    ...record,
+    components: record.components || [],
+  }));
+};
+
+// ========== PROJECT SUMMARY RESOLUTION ==========
+
+interface ResolveAccumulator {
+  laborMap: Map<number, { name: string; unit: string; totalHours: number }>;
+  materialMap: Map<number, { name: string; unit: string; totalQty: number }>;
+  equipmentMap: Map<number, { name: string; unit: string; totalHours: number; totalDC: number; totalDP: number; totalCost: number }>;
+  totalCost: number;
+  totalDC: number;
+  totalDP: number;
+}
+
+function resolveComponentCost(
+  code: number,
+  type: string,
+  quantity: number,
+  acc: ResolveAccumulator,
+  visited: Set<string>,
+  depth: number
+): number {
+  const MAX_DEPTH = 10;
+  if (depth > MAX_DEPTH) return 0;
+
+  const key = `${type}:${code}`;
+  if (visited.has(key)) return 0;
+  visited.add(key);
+
+  let cost = 0;
+
+  if (type === 'labor') {
+    const labor = getLaborByCode(code);
+    if (labor) {
+      const itemCost = labor.LValue * quantity;
+      cost = itemCost;
+      const existing = acc.laborMap.get(code);
+      if (existing) {
+        existing.totalHours += quantity;
+      } else {
+        acc.laborMap.set(code, { name: labor.LName, unit: labor.LUnit, totalHours: quantity });
+      }
+      acc.totalDC += itemCost;
+    }
+  } else if (type === 'material') {
+    const material = getMaterialByCode(code);
+    if (material) {
+      const itemCost = material.MValue * quantity;
+      cost = itemCost;
+      const existing = acc.materialMap.get(code);
+      if (existing) {
+        existing.totalQty += quantity;
+      } else {
+        acc.materialMap.set(code, { name: material.MName, unit: material.MUnit, totalQty: quantity });
+      }
+      acc.totalDC += itemCost;
+    }
+  } else if (type === 'equipment') {
+    const equipment = getEquipmentByCode(code);
+    if (equipment) {
+      const dcAmount = equipment.DC * quantity;
+      const dpAmount = equipment.DP * quantity;
+      const eqCost = dcAmount + dpAmount;
+      cost = eqCost;
+      const existing = acc.equipmentMap.get(code);
+      if (existing) {
+        existing.totalHours += quantity;
+        existing.totalDC += dcAmount;
+        existing.totalDP += dpAmount;
+        existing.totalCost += eqCost;
+      } else {
+        acc.equipmentMap.set(code, { name: equipment.EName, unit: equipment.EUnit, totalHours: quantity, totalDC: dcAmount, totalDP: dpAmount, totalCost: eqCost });
+      }
+      acc.totalDC += dcAmount;
+      acc.totalDP += dpAmount;
+      // Also resolve equipment's own labor/material sub-components
+      if (equipment.components && equipment.components.length > 0) {
+        for (const sub of equipment.components) {
+          const subVisited = new Set(visited);
+          resolveComponentCost(sub.code, sub.type, sub.quantity * quantity, acc, subVisited, depth + 1);
+        }
+      }
+    }
+  } else if (type === 'analysis') {
+    const analysis = getAnalysisByCode(code);
+    if (analysis) {
+      for (const sub of analysis.components) {
+        const subVisited = new Set(visited);
+        cost += resolveComponentCost(sub.code, sub.type, sub.quantity * quantity, acc, subVisited, depth + 1);
+      }
+    }
+  }
+
+  visited.delete(key);
+  return cost;
+}
+
+export const resolveProjectSummary = (): ProjectSummary => {
+  const boqRecords = getAllBOQ();
+
+  const acc: ResolveAccumulator = {
+    laborMap: new Map(),
+    materialMap: new Map(),
+    equipmentMap: new Map(),
+    totalCost: 0,
+    totalDC: 0,
+    totalDP: 0,
+  };
+
+  const boqItems: ProjectSummary['boqItems'] = [];
+
+  for (const boq of boqRecords) {
+    // Calculate unit cost (resolve with quantity=1 per component)
+    const unitAcc: ResolveAccumulator = {
+      laborMap: new Map(),
+      materialMap: new Map(),
+      equipmentMap: new Map(),
+      totalCost: 0,
+      totalDC: 0,
+      totalDP: 0,
+    };
+
+    let unitCost = 0;
+    for (const comp of boq.components) {
+      unitCost += resolveComponentCost(comp.code, comp.type, comp.quantity, unitAcc, new Set(), 0);
+    }
+
+    const totalCost = unitCost * boq.BQty;
+    boqItems.push({
+      code: boq.BCode,
+      def: boq.BDef,
+      unit: boq.BUnit,
+      qty: boq.BQty,
+      unitCost: parseFloat(unitCost.toFixed(2)),
+      totalCost: parseFloat(totalCost.toFixed(2)),
+    });
+
+    // Now resolve with actual BQty for accumulation
+    for (const comp of boq.components) {
+      resolveComponentCost(comp.code, comp.type, comp.quantity * boq.BQty, acc, new Set(), 0);
+    }
+  }
+
+  // Convert maps to arrays
+  const laborSummary = Array.from(acc.laborMap.entries()).map(([code, data]) => ({
+    code,
+    name: data.name,
+    unit: data.unit,
+    totalHours: parseFloat(data.totalHours.toFixed(4)),
+  }));
+
+  const materialSummary = Array.from(acc.materialMap.entries()).map(([code, data]) => ({
+    code,
+    name: data.name,
+    unit: data.unit,
+    totalQty: parseFloat(data.totalQty.toFixed(4)),
+  }));
+
+  const equipmentSummary = Array.from(acc.equipmentMap.entries()).map(([code, data]) => ({
+    code,
+    name: data.name,
+    unit: data.unit,
+    totalHours: parseFloat(data.totalHours.toFixed(4)),
+    totalDC: parseFloat(data.totalDC.toFixed(2)),
+    totalDP: parseFloat(data.totalDP.toFixed(2)),
+    totalCost: parseFloat(data.totalCost.toFixed(2)),
+  }));
+
+  const grandTotal = boqItems.reduce((sum, item) => sum + item.totalCost, 0);
+
+  return {
+    totalCost: parseFloat(grandTotal.toFixed(2)),
+    totalDC: parseFloat(acc.totalDC.toFixed(2)),
+    totalDP: parseFloat(acc.totalDP.toFixed(2)),
+    laborSummary,
+    materialSummary,
+    equipmentSummary,
+    boqItems,
+  };
 };

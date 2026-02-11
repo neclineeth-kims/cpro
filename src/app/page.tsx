@@ -49,6 +49,12 @@ export default function Home() {
             >
               Analysis Rates Input
             </a>
+            <a
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-teal-600 px-6 text-white transition-colors hover:bg-teal-700 sm:w-[200px]"
+              href="/boq"
+            >
+              BOQ Input
+            </a>
           </div>
           <div className="mt-8 pt-8 border-t border-zinc-300 dark:border-zinc-700 w-full">
             <a
