@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { formatNumber } from '@/lib/format';
 
 interface LaborRecord {
   LCode: number;
@@ -67,7 +68,7 @@ export default function LaborDisplayPage() {
                     <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-left text-sm font-semibold text-black dark:text-zinc-50">
                       Unit
                     </th>
-                    <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-left text-sm font-semibold text-black dark:text-zinc-50">
+                    <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-right text-sm font-semibold text-black dark:text-zinc-50">
                       Value
                     </th>
                   </tr>
@@ -87,8 +88,8 @@ export default function LaborDisplayPage() {
                       <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-sm text-black dark:text-zinc-50">
                         {item.LUnit}
                       </td>
-                      <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-sm text-black dark:text-zinc-50">
-                        {item.LValue.toFixed(2)}
+                      <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-sm text-black dark:text-zinc-50 text-right tabular-nums">
+                        {formatNumber(item.LValue)}
                       </td>
                     </tr>
                   ))}

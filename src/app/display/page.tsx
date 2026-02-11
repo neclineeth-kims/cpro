@@ -54,6 +54,12 @@ export default function DisplayPage() {
             >
               Analysis Rates Display
             </a>
+            <a
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-amber-600 px-6 text-white transition-colors hover:bg-amber-700 sm:w-[200px]"
+              href="/display/analysis-per-unit"
+            >
+              Unit Rate Analysis per unit
+            </a>
           </div>
         </div>
       </main>

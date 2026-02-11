@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { formatNumber } from '@/lib/format';
 
 interface EquipmentComponent {
   code: number;
@@ -81,13 +82,13 @@ export default function EquipmentDisplayPage() {
                       <div className="text-xs text-zinc-500 dark:text-zinc-400 mb-1">Unit</div>
                       <div className="text-sm font-semibold text-black dark:text-zinc-50">{item.EUnit}</div>
                     </div>
-                    <div>
+                    <div className="text-right">
                       <div className="text-xs text-zinc-500 dark:text-zinc-400 mb-1">ETVal</div>
-                      <div className="text-sm font-semibold text-black dark:text-zinc-50">{item.ETVal.toFixed(2)}</div>
+                      <div className="text-sm font-semibold text-black dark:text-zinc-50">{formatNumber(item.ETVal)}</div>
                     </div>
-                    <div>
+                    <div className="text-right">
                       <div className="text-xs text-zinc-500 dark:text-zinc-400 mb-1">EDeprT</div>
-                      <div className="text-sm font-semibold text-black dark:text-zinc-50">{item.EDeprT.toFixed(2)}</div>
+                      <div className="text-sm font-semibold text-black dark:text-zinc-50">{formatNumber(item.EDeprT)}</div>
                     </div>
                   </div>
 
@@ -105,7 +106,7 @@ export default function EquipmentDisplayPage() {
                               <th className="border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-left text-xs font-semibold text-black dark:text-zinc-50">
                                 Code
                               </th>
-                              <th className="border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-left text-xs font-semibold text-black dark:text-zinc-50">
+                              <th className="border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-right text-xs font-semibold text-black dark:text-zinc-50">
                                 Quantity
                               </th>
                             </tr>
@@ -122,8 +123,8 @@ export default function EquipmentDisplayPage() {
                                 <td className="border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs text-black dark:text-zinc-50">
                                   {comp.code}
                                 </td>
-                                <td className="border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs text-black dark:text-zinc-50">
-                                  {comp.quantity.toFixed(2)}
+                                <td className="border border-zinc-300 dark:border-zinc-700 px-3 py-2 text-xs text-black dark:text-zinc-50 text-right tabular-nums">
+                                  {formatNumber(comp.quantity)}
                                 </td>
                               </tr>
                             ))}
@@ -141,15 +142,15 @@ export default function EquipmentDisplayPage() {
                   <div className="bg-zinc-50 dark:bg-zinc-800 rounded-lg p-4 space-y-2">
                     <div className="flex justify-between items-center">
                       <span className="text-sm text-black dark:text-zinc-50 font-medium">Direct Cost (DC):</span>
-                      <span className="text-sm text-black dark:text-zinc-50 font-semibold">{item.DC.toFixed(2)}</span>
+                      <span className="text-sm text-black dark:text-zinc-50 font-semibold text-right tabular-nums">{formatNumber(item.DC)}</span>
                     </div>
                     <div className="flex justify-between items-center">
                       <span className="text-sm text-black dark:text-zinc-50 font-medium">Depreciation (DP):</span>
-                      <span className="text-sm text-black dark:text-zinc-50 font-semibold">{item.DP.toFixed(2)}</span>
+                      <span className="text-sm text-black dark:text-zinc-50 font-semibold text-right tabular-nums">{formatNumber(item.DP)}</span>
                     </div>
                     <div className="flex justify-between items-center pt-2 border-t border-zinc-300 dark:border-zinc-700">
                       <span className="text-base text-black dark:text-zinc-50 font-bold">Equipment Price:</span>
-                      <span className="text-base text-purple-600 dark:text-purple-400 font-bold">{(item.DC + item.DP).toFixed(2)}</span>
+                      <span className="text-base text-purple-600 dark:text-purple-400 font-bold text-right tabular-nums">{formatNumber(item.DC + item.DP)}</span>
                     </div>
                   </div>
                 </div>
