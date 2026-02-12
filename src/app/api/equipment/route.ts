@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getEquipmentByCode, saveEquipment, getAllEquipment } from '@/lib/db';
+import { getEquipmentByCode, saveEquipment, getAllEquipment, isValidLaborComponentCode, isValidMaterialComponentCode } from '@/lib/db';
 
 // GET - Fetch equipment by ECode or all equipment records
 export async function GET(request: NextRequest) {
@@ -39,7 +39,8 @@ export async function POST(request: NextRequest) {
     const { ECode, EName, EUnit, ETVal, EDeprT, DC, DP, components } = body;
 
     // Validation
-    if (!ECode || ECode < 6000 || ECode > 6999) {
+    const eCodeNum = parseInt(ECode, 10);
+    if (isNaN(eCodeNum) || eCodeNum < 6000 || eCodeNum > 6999) {
       return NextResponse.json(
         { error: 'ECode must be between 6000 and 6999' },
         { status: 400 }
@@ -98,19 +99,20 @@ export async function POST(request: NextRequest) {
 
     // Validate each component
     for (const component of components) {
-      if (!component.code || isNaN(Number(component.code))) {
+      const compCode = String(component.code).trim();
+      if (!compCode) {
         return NextResponse.json(
-          { error: 'Each component must have a valid code' },
+          { error: 'Each component must have a code' },
           { status: 400 }
         );
       }
-      if (component.type === 'labor' && (component.code < 1000 || component.code > 1999)) {
+      if (component.type === 'labor' && !isValidLaborComponentCode(compCode)) {
         return NextResponse.json(
           { error: 'Labor code must be between 1000 and 1999' },
           { status: 400 }
         );
       }
-      if (component.type === 'material' && (component.code < 2000 || component.code > 2999)) {
+      if (component.type === 'material' && !isValidMaterialComponentCode(compCode)) {
         return NextResponse.json(
           { error: 'Material code must be between 2000 and 2999' },
           { status: 400 }
@@ -125,17 +127,17 @@ export async function POST(request: NextRequest) {
     }
 
     const result = saveEquipment({
-      ECode: parseInt(ECode, 10),
+      ECode: eCodeNum,
       EName: EName.trim(),
       EUnit: EUnit.trim(),
       ETVal: parseFloat(ETVal),
       EDeprT: parseFloat(EDeprT),
       DC: parseFloat(DC),
       DP: parseFloat(DP),
-      components: components.map((comp: any) => ({
-        code: parseInt(comp.code, 10),
-        quantity: parseFloat(comp.quantity),
-        type: comp.type,
+      components: components.map((comp: { code: string | number; quantity: number; type: string }) => ({
+        code: String(comp.code).trim(),
+        quantity: parseFloat(Number(comp.quantity).toString()),
+        type: comp.type as 'labor' | 'material',
       })),
     });
 

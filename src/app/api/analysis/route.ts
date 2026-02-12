@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAnalysisByCode, saveAnalysis, getAllAnalysis } from '@/lib/db';
+import { getAnalysisByCode, saveAnalysis, getAllAnalysis, isValidLaborComponentCode, isValidMaterialComponentCode, isValidEquipmentComponentCode } from '@/lib/db';
 
 // GET - Fetch analysis by ACode or all analysis records
 export async function GET(request: NextRequest) {
@@ -39,7 +39,8 @@ export async function POST(request: NextRequest) {
     const { ACode, AName, AUnit, AVal, DC, DP, components } = body;
 
     // Validation
-    if (!ACode || ACode < 7000 || ACode > 7999) {
+    const aCodeNum = parseInt(ACode, 10);
+    if (isNaN(aCodeNum) || aCodeNum < 7000 || aCodeNum > 7999) {
       return NextResponse.json(
         { error: 'ACode must be between 7000 and 7999' },
         { status: 400 }
@@ -91,25 +92,26 @@ export async function POST(request: NextRequest) {
 
     // Validate each component
     for (const component of components) {
-      if (!component.code || isNaN(Number(component.code))) {
+      const compCode = String(component.code).trim();
+      if (!compCode) {
         return NextResponse.json(
-          { error: 'Each component must have a valid code' },
+          { error: 'Each component must have a code' },
           { status: 400 }
         );
       }
-      if (component.type === 'labor' && (component.code < 1000 || component.code > 1999)) {
+      if (component.type === 'labor' && !isValidLaborComponentCode(compCode)) {
         return NextResponse.json(
           { error: 'Labor code must be between 1000 and 1999' },
           { status: 400 }
         );
       }
-      if (component.type === 'material' && (component.code < 2000 || component.code > 2999)) {
+      if (component.type === 'material' && !isValidMaterialComponentCode(compCode)) {
         return NextResponse.json(
           { error: 'Material code must be between 2000 and 2999' },
           { status: 400 }
         );
       }
-      if (component.type === 'equipment' && (component.code < 6000 || component.code > 6999)) {
+      if (component.type === 'equipment' && !isValidEquipmentComponentCode(compCode)) {
         return NextResponse.json(
           { error: 'Equipment code must be between 6000 and 6999' },
           { status: 400 }
@@ -124,18 +126,18 @@ export async function POST(request: NextRequest) {
     }
 
     const result = saveAnalysis({
-      ACode: parseInt(ACode, 10),
+      ACode: aCodeNum,
       AName: AName.trim(),
       AUnit: AUnit.trim(),
       AVal: parseFloat(AVal),
       DC: parseFloat(DC),
       DP: parseFloat(DP),
-      components: components.map((comp: any) => ({
-        code: parseInt(comp.code, 10),
-        quantity: parseFloat(comp.quantity),
-        type: comp.type,
-        DCA: comp.DCA !== undefined ? parseFloat(comp.DCA) : undefined,
-        DPA: comp.DPA !== undefined ? parseFloat(comp.DPA) : undefined,
+      components: components.map((comp: { code: string | number; quantity: number; type: string; DCA?: number; DPA?: number }) => ({
+        code: String(comp.code).trim(),
+        quantity: parseFloat(Number(comp.quantity).toString()),
+        type: comp.type as 'labor' | 'material' | 'equipment',
+        DCA: comp.DCA !== undefined ? parseFloat(comp.DCA.toString()) : undefined,
+        DPA: comp.DPA !== undefined ? parseFloat(comp.DPA.toString()) : undefined,
       })),
     });
 

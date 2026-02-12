@@ -8,24 +8,53 @@ interface MaterialRecord {
   MName: string;
   MUnit: string;
   MValue: number;
+  MCur?: number;
+}
+
+interface CurrencyRecord {
+  ValNo: number;
+  CurName: string;
+  MultFact: number;
 }
 
 export default function MaterialDisplayPage() {
   const [materialData, setMaterialData] = useState<MaterialRecord[]>([]);
+  const [currencies, setCurrencies] = useState<CurrencyRecord[]>([]);
+  const [AStuVal, setAStuVal] = useState(1);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/material')
-      .then((res) => res.json())
-      .then((data) => {
-        setMaterialData(data.data || []);
-        setLoading(false);
+    Promise.all([fetch('/api/material'), fetch('/api/parameters')])
+      .then(async ([materialRes, paramsRes]) => {
+        const materialJson = await materialRes.json();
+        const paramsJson = await paramsRes.json();
+        setMaterialData(materialJson.data || []);
+        if (paramsJson.data?.currencies?.length) {
+          setCurrencies(paramsJson.data.currencies);
+        }
+        if (paramsJson.data?.AStuVal >= 1 && paramsJson.data?.AStuVal <= 5) {
+          setAStuVal(paramsJson.data.AStuVal);
+        }
       })
       .catch((error) => {
-        console.error('Error fetching material data:', error);
-        setLoading(false);
-      });
+        console.error('Error fetching data:', error);
+      })
+      .finally(() => setLoading(false));
   }, []);
+
+  // Value in study currency: MValue (in MCur) * MultFact[MCur] / MultFact[AStuVal]
+  const studyValue = (item: MaterialRecord): number => {
+    const mCur = item.MCur && item.MCur >= 1 && item.MCur <= 5 ? item.MCur : 1;
+    const multCur = currencies[mCur - 1]?.MultFact ?? 1;
+    const multStudy = currencies[AStuVal - 1]?.MultFact ?? 1;
+    if (multStudy === 0) return 0;
+    return (item.MValue * multCur) / multStudy;
+  };
+
+  const curName = (item: MaterialRecord): string => {
+    const mCur = item.MCur && item.MCur >= 1 && item.MCur <= 5 ? item.MCur : 1;
+    return currencies[mCur - 1]?.CurName ?? '';
+  };
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-black py-12 px-4 sm:px-6 lg:px-8">
@@ -71,6 +100,12 @@ export default function MaterialDisplayPage() {
                     <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-right text-sm font-semibold text-black dark:text-zinc-50">
                       Value
                     </th>
+                    <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-left text-sm font-semibold text-black dark:text-zinc-50">
+                      CurName
+                    </th>
+                    <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-right text-sm font-semibold text-black dark:text-zinc-50">
+                      MValue / MultFact (study)
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -90,6 +125,12 @@ export default function MaterialDisplayPage() {
                       </td>
                       <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-sm text-black dark:text-zinc-50 text-right tabular-nums">
                         {formatNumber(item.MValue)}
+                      </td>
+                      <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-sm text-black dark:text-zinc-50">
+                        {curName(item)}
+                      </td>
+                      <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-sm text-black dark:text-zinc-50 text-right tabular-nums">
+                        {formatNumber(studyValue(item))}
                       </td>
                     </tr>
                   ))}

@@ -1,16 +1,36 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getLaborByCode, saveLabor, getAllLabor } from '@/lib/db';
+import { getLaborByCode, saveLabor, getAllLabor, getParameters } from '@/lib/db';
 
-// GET - Fetch labor by LCode or all labor records
+// Study value for labor: LValue (in LCur) * MultFact[LCur] / MultFact[AStuVal] — used in all calculations
+function laborStudyValue(
+  LValue: number,
+  LCur: number | undefined,
+  currencies: { MultFact: number }[],
+  AStuVal: number
+): number {
+  const lCur = LCur && LCur >= 1 && LCur <= 5 ? LCur : 1;
+  const multCur = currencies[lCur - 1]?.MultFact ?? 1;
+  const multStudy = currencies[AStuVal - 1]?.MultFact ?? 1;
+  if (multStudy === 0) return 0;
+  return (LValue * multCur) / multStudy;
+}
+
+// GET - Fetch labor by LCode or all labor records (includes studyValue for use in calculations)
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const lCode = searchParams.get('lCode');
+    const params = getParameters();
+    const { currencies, AStuVal } = params;
 
-    // If no lCode parameter, return all labor records
+    // If no lCode parameter, return all labor records with studyValue
     if (!lCode) {
       const allLabor = getAllLabor();
-      return NextResponse.json({ data: allLabor });
+      const data = allLabor.map((labor) => ({
+        ...labor,
+        studyValue: laborStudyValue(labor.LValue, labor.LCur, currencies, AStuVal),
+      }));
+      return NextResponse.json({ data });
     }
 
     const code = parseInt(lCode, 10);
@@ -22,7 +42,14 @@ export async function GET(request: NextRequest) {
     }
 
     const labor = getLaborByCode(code);
-    return NextResponse.json({ data: labor });
+    if (!labor) {
+      return NextResponse.json({ data: null });
+    }
+    const data = {
+      ...labor,
+      studyValue: laborStudyValue(labor.LValue, labor.LCur, currencies, AStuVal),
+    };
+    return NextResponse.json({ data });
   } catch (error) {
     console.error('Error fetching labor:', error);
     return NextResponse.json(
@@ -36,10 +63,11 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { LCode, LName, LUnit, LValue } = body;
+    const { LCode, LName, LUnit, LValue, LCur } = body;
 
     // Validation
-    if (!LCode || LCode < 1000 || LCode > 1999) {
+    const lCodeNum = parseInt(LCode, 10);
+    if (isNaN(lCodeNum) || lCodeNum < 1000 || lCodeNum > 1999) {
       return NextResponse.json(
         { error: 'LCode must be between 1000 and 1999' },
         { status: 400 }
@@ -67,11 +95,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const lCur =
+      LCur !== undefined && LCur !== null && Number(LCur) >= 1 && Number(LCur) <= 5
+        ? parseInt(String(LCur), 10)
+        : 1;
+
     const result = saveLabor({
-      LCode: parseInt(LCode, 10),
+      LCode: lCodeNum,
       LName: LName.trim(),
       LUnit: LUnit.trim(),
       LValue: parseFloat(LValue),
+      LCur,
     });
 
     if (!result.success) {

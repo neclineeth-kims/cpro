@@ -23,19 +23,23 @@ interface AnalysisRecord {
 
 export default function AnalysisDisplayPage() {
   const [analysisData, setAnalysisData] = useState<AnalysisRecord[]>([]);
+  const [studyCurName, setStudyCurName] = useState('');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/analysis')
-      .then((res) => res.json())
-      .then((data) => {
-        setAnalysisData(data.data || []);
-        setLoading(false);
+    Promise.all([fetch('/api/analysis'), fetch('/api/parameters')])
+      .then(async ([analysisRes, paramsRes]) => {
+        const analysisJson = await analysisRes.json();
+        const paramsJson = await paramsRes.json();
+        setAnalysisData(analysisJson.data || []);
+        if (paramsJson.data?.AStuVal >= 1 && paramsJson.data?.AStuVal <= 5 && paramsJson.data?.currencies?.length) {
+          setStudyCurName(paramsJson.data.currencies[paramsJson.data.AStuVal - 1]?.CurName || '');
+        }
       })
       .catch((error) => {
-        console.error('Error fetching analysis data:', error);
-        setLoading(false);
-      });
+        console.error('Error fetching data:', error);
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   return (
@@ -155,19 +159,28 @@ export default function AnalysisDisplayPage() {
                     </div>
                   )}
 
-                  {/* Calculation Results */}
+                  {/* Calculation Results (AStuVal) / AUnit */}
                   <div className="bg-zinc-50 dark:bg-zinc-800 rounded-lg p-4 space-y-2">
+                    <h4 className="text-sm font-semibold text-black dark:text-zinc-50 mb-2">
+                      Calculation Results ({studyCurName || '—'}/{item.AUnit})
+                    </h4>
                     <div className="flex justify-between items-center">
-                      <span className="text-sm text-black dark:text-zinc-50 font-medium">Direct Cost (DC):</span>
-                      <span className="text-sm text-black dark:text-zinc-50 font-semibold text-right tabular-nums">{formatNumber(item.DC)}</span>
+                      <span className="text-sm text-black dark:text-zinc-50 font-medium">Direct Cost (DC) / AVal:</span>
+                      <span className="text-sm text-black dark:text-zinc-50 font-semibold text-right tabular-nums">
+                        {item.AVal > 0 ? formatNumber(item.DC / item.AVal) : '—'}
+                      </span>
                     </div>
                     <div className="flex justify-between items-center">
-                      <span className="text-sm text-black dark:text-zinc-50 font-medium">Depreciation (DP):</span>
-                      <span className="text-sm text-black dark:text-zinc-50 font-semibold text-right tabular-nums">{formatNumber(item.DP)}</span>
+                      <span className="text-sm text-black dark:text-zinc-50 font-medium">Depreciation (DP) / AVal:</span>
+                      <span className="text-sm text-black dark:text-zinc-50 font-semibold text-right tabular-nums">
+                        {item.AVal > 0 ? formatNumber(item.DP / item.AVal) : '—'}
+                      </span>
                     </div>
                     <div className="flex justify-between items-center pt-2 border-t border-zinc-300 dark:border-zinc-700">
-                      <span className="text-base text-black dark:text-zinc-50 font-bold">Analysis Price:</span>
-                      <span className="text-base text-orange-600 dark:text-orange-400 font-bold text-right tabular-nums">{formatNumber(item.DC + item.DP)}</span>
+                      <span className="text-base text-black dark:text-zinc-50 font-bold">(DC + DP) / AVal:</span>
+                      <span className="text-base text-orange-600 dark:text-orange-400 font-bold text-right tabular-nums">
+                        {item.AVal > 0 ? formatNumber((item.DC + item.DP) / item.AVal) : '—'}
+                      </span>
                     </div>
                   </div>
                 </div>

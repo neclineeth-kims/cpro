@@ -55,25 +55,33 @@ export default function EquipmentInputPage() {
       const componentPromises = components
         .filter((comp) => comp.code && comp.quantity)
         .map(async (component) => {
-          const code = parseInt(component.code, 10);
+          const code = String(component.code).trim();
           const quantity = parseFloat(component.quantity);
 
-          if (isNaN(code) || isNaN(quantity) || quantity <= 0) {
+          if (!code || isNaN(quantity) || quantity <= 0) {
             return 0;
           }
 
           try {
-            if (component.type === 'labor' && code >= 1000 && code <= 1999) {
-              const response = await fetch(`/api/labor?lCode=${code}`);
-              const result = await response.json();
-              if (result.data) {
-                return result.data.LValue * quantity;
+            if (component.type === 'labor') {
+              const n = parseInt(code, 10);
+              if (n >= 1000 && n <= 1999) {
+                const response = await fetch(`/api/labor?lCode=${n}`);
+                const result = await response.json();
+                if (result.data) {
+                  const rate = result.data.studyValue ?? result.data.LValue;
+                  return rate * quantity;
+                }
               }
-            } else if (component.type === 'material' && code >= 2000 && code <= 2999) {
-              const response = await fetch(`/api/material?mCode=${code}`);
-              const result = await response.json();
-              if (result.data) {
-                return result.data.MValue * quantity;
+            } else if (component.type === 'material') {
+              const n = parseInt(code, 10);
+              if (n >= 2000 && n <= 2999) {
+                const response = await fetch(`/api/material?mCode=${n}`);
+                const result = await response.json();
+                if (result.data) {
+                  const rate = result.data.studyValue ?? result.data.MValue;
+                  return rate * quantity;
+                }
               }
             }
           } catch (error) {
@@ -111,7 +119,7 @@ export default function EquipmentInputPage() {
     const value = e.target.value;
     setFormData((prev) => ({ ...prev, ECode: value }));
 
-    // Check if ECode is valid and complete (4 digits)
+    // Check if ECode is valid and complete (4 digits, 6000-6999)
     if (value.length === 4 && /^\d{4}$/.test(value)) {
       const code = parseInt(value, 10);
       if (code >= 6000 && code <= 6999) {
@@ -123,7 +131,6 @@ export default function EquipmentInputPage() {
           const result = await response.json();
 
           if (result.data) {
-            // Load existing data
             setFormData({
               ECode: result.data.ECode.toString(),
               EName: result.data.EName,
@@ -131,11 +138,10 @@ export default function EquipmentInputPage() {
               ETVal: result.data.ETVal.toString(),
               EDeprT: result.data.EDeprT.toString(),
             });
-            // Load components if they exist
             if (result.data.components && Array.isArray(result.data.components)) {
               setComponents(
-                result.data.components.map((comp: any) => ({
-                  code: comp.code.toString(),
+                result.data.components.map((comp: { code: string | number; quantity: number; type: string }) => ({
+                  code: String(comp.code),
                   quantity: comp.quantity.toString(),
                   type: comp.type,
                 }))
@@ -143,44 +149,22 @@ export default function EquipmentInputPage() {
             } else {
               setComponents([]);
             }
-            setMessage({
-              type: 'success',
-              text: 'Existing equipment record loaded',
-            });
+            setMessage({ type: 'success', text: 'Existing equipment record loaded' });
           } else {
-            // Clear other fields for new record
-            setFormData((prev) => ({
-              ...prev,
-              EName: '',
-              EUnit: '',
-              ETVal: '',
-              EDeprT: '',
-            }));
-            setMessage({
-              type: 'success',
-              text: 'New equipment code - ready for input',
-            });
+            setFormData((prev) => ({ ...prev, EName: '', EUnit: '', ETVal: '', EDeprT: '' }));
+            setMessage({ type: 'success', text: 'New equipment code - ready for input' });
           }
         } catch (error) {
           console.error('Error checking equipment code:', error);
-          setMessage({
-            type: 'error',
-            text: 'Error checking equipment code',
-          });
+          setMessage({ type: 'error', text: 'Error checking equipment code' });
         } finally {
           setIsLoadingExisting(false);
         }
       } else {
-        setMessage({
-          type: 'error',
-          text: 'ECode must be between 6000 and 6999',
-        });
+        setMessage({ type: 'error', text: 'ECode must be between 6000 and 6999' });
       }
     } else if (value.length > 0) {
-      setMessage({
-        type: 'error',
-        text: 'ECode must be 4 digits',
-      });
+      setMessage({ type: 'error', text: 'ECode must be 4 digits' });
     } else {
       setMessage(null);
     }
@@ -229,8 +213,8 @@ export default function EquipmentInputPage() {
     setLoading(true);
     setMessage(null);
 
-    // Validation
-    if (!formData.ECode || parseInt(formData.ECode, 10) < 6000 || parseInt(formData.ECode, 10) > 6999) {
+    const eCode = parseInt(formData.ECode, 10);
+    if (isNaN(eCode) || eCode < 6000 || eCode > 6999) {
       setMessage({
         type: 'error',
         text: 'ECode must be between 6000 and 6999',
@@ -280,7 +264,7 @@ export default function EquipmentInputPage() {
       const componentsToSave = components
         .filter((comp) => comp.code && comp.quantity)
         .map((comp) => ({
-          code: parseInt(comp.code, 10),
+          code: comp.code.trim(),
           quantity: parseFloat(comp.quantity),
           type: comp.type,
         }));
@@ -291,7 +275,7 @@ export default function EquipmentInputPage() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          ECode: parseInt(formData.ECode, 10),
+          ECode: eCode,
           EName: formData.EName.trim(),
           EUnit: formData.EUnit.trim(),
           ETVal: parseFloat(formData.ETVal),
@@ -547,10 +531,9 @@ export default function EquipmentInputPage() {
                               type="text"
                               value={component.code}
                               onChange={(e) => handleComponentChange(index, 'code', e.target.value)}
-                              maxLength={4}
-                              pattern="[0-9]{4}"
+                              maxLength={6}
                               className="w-full px-2 py-1 border border-zinc-300 dark:border-zinc-700 rounded bg-white dark:bg-zinc-800 text-black dark:text-zinc-50 text-sm"
-                              placeholder={component.type === 'labor' ? '1001' : '2002'}
+                              placeholder={component.type === 'labor' ? '1001' : '2001'}
                             />
                           </td>
                           <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-2">

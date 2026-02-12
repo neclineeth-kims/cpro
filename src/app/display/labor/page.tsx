@@ -8,24 +8,53 @@ interface LaborRecord {
   LName: string;
   LUnit: string;
   LValue: number;
+  LCur?: number;
+}
+
+interface CurrencyRecord {
+  ValNo: number;
+  CurName: string;
+  MultFact: number;
 }
 
 export default function LaborDisplayPage() {
   const [laborData, setLaborData] = useState<LaborRecord[]>([]);
+  const [currencies, setCurrencies] = useState<CurrencyRecord[]>([]);
+  const [AStuVal, setAStuVal] = useState(1);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/labor')
-      .then((res) => res.json())
-      .then((data) => {
-        setLaborData(data.data || []);
-        setLoading(false);
+    Promise.all([fetch('/api/labor'), fetch('/api/parameters')])
+      .then(async ([laborRes, paramsRes]) => {
+        const laborJson = await laborRes.json();
+        const paramsJson = await paramsRes.json();
+        setLaborData(laborJson.data || []);
+        if (paramsJson.data?.currencies?.length) {
+          setCurrencies(paramsJson.data.currencies);
+        }
+        if (paramsJson.data?.AStuVal >= 1 && paramsJson.data?.AStuVal <= 5) {
+          setAStuVal(paramsJson.data.AStuVal);
+        }
       })
       .catch((error) => {
-        console.error('Error fetching labor data:', error);
-        setLoading(false);
-      });
+        console.error('Error fetching data:', error);
+      })
+      .finally(() => setLoading(false));
   }, []);
+
+  // Value in study currency: LValue (in LCur) * MultFact[LCur] / MultFact[AStuVal]
+  const studyValue = (item: LaborRecord): number => {
+    const lCur = item.LCur && item.LCur >= 1 && item.LCur <= 5 ? item.LCur : 1;
+    const multCur = currencies[lCur - 1]?.MultFact ?? 1;
+    const multStudy = currencies[AStuVal - 1]?.MultFact ?? 1;
+    if (multStudy === 0) return 0;
+    return (item.LValue * multCur) / multStudy;
+  };
+
+  const curName = (item: LaborRecord): string => {
+    const lCur = item.LCur && item.LCur >= 1 && item.LCur <= 5 ? item.LCur : 1;
+    return currencies[lCur - 1]?.CurName ?? '';
+  };
 
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-black py-12 px-4 sm:px-6 lg:px-8">
@@ -71,6 +100,12 @@ export default function LaborDisplayPage() {
                     <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-right text-sm font-semibold text-black dark:text-zinc-50">
                       Value
                     </th>
+                    <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-left text-sm font-semibold text-black dark:text-zinc-50">
+                      CurName
+                    </th>
+                    <th className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-right text-sm font-semibold text-black dark:text-zinc-50">
+                      LValue / MultFact (study)
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -90,6 +125,12 @@ export default function LaborDisplayPage() {
                       </td>
                       <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-sm text-black dark:text-zinc-50 text-right tabular-nums">
                         {formatNumber(item.LValue)}
+                      </td>
+                      <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-sm text-black dark:text-zinc-50">
+                        {curName(item)}
+                      </td>
+                      <td className="border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-sm text-black dark:text-zinc-50 text-right tabular-nums">
+                        {formatNumber(studyValue(item))}
                       </td>
                     </tr>
                   ))}

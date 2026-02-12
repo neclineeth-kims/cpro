@@ -56,6 +56,26 @@ export default function AnalysisInputPage() {
   const [directCost, setDirectCost] = useState(0);
   const [depreciation, setDepreciation] = useState(0);
   const [analysisPrice, setAnalysisPrice] = useState(0);
+  const [studyCurName, setStudyCurName] = useState('');
+  const [AStuVal, setAStuVal] = useState(1);
+
+  const formatPerUnit = (value: number, aValStr: string) => {
+    const aVal = parseFloat(aValStr);
+    if (aVal > 0 && !isNaN(aVal)) return (value / aVal).toFixed(2);
+    return '—';
+  };
+
+  useEffect(() => {
+    fetch('/api/parameters')
+      .then((res) => res.json())
+      .then((result) => {
+        if (result.data?.currencies?.length && result.data?.AStuVal >= 1 && result.data?.AStuVal <= 5) {
+          setAStuVal(result.data.AStuVal);
+          setStudyCurName(result.data.currencies[result.data.AStuVal - 1]?.CurName || '');
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Calculate values whenever components change
   useEffect(() => {
@@ -75,28 +95,39 @@ export default function AnalysisInputPage() {
           }
 
           try {
-            if (component.type === 'labor' && code >= 1000 && code <= 1999) {
-              const response = await fetch(`/api/labor?lCode=${code}`);
-              const result = await response.json();
-              if (result.data) {
-                const value = result.data.LValue * quantity;
-                return { dc: value, dp: 0 };
+            if (component.type === 'labor') {
+              const n = parseInt(code, 10);
+              if (n >= 1000 && n <= 1999) {
+                const response = await fetch(`/api/labor?lCode=${n}`);
+                const result = await response.json();
+                if (result.data) {
+                  const rate = result.data.studyValue ?? result.data.LValue;
+                  const value = rate * quantity;
+                  return { dc: value, dp: 0 };
+                }
               }
-            } else if (component.type === 'material' && code >= 2000 && code <= 2999) {
-              const response = await fetch(`/api/material?mCode=${code}`);
-              const result = await response.json();
-              if (result.data) {
-                const value = result.data.MValue * quantity;
-                return { dc: value, dp: 0 };
+            } else if (component.type === 'material') {
+              const n = parseInt(code, 10);
+              if (n >= 2000 && n <= 2999) {
+                const response = await fetch(`/api/material?mCode=${n}`);
+                const result = await response.json();
+                if (result.data) {
+                  const rate = result.data.studyValue ?? result.data.MValue;
+                  const value = rate * quantity;
+                  return { dc: value, dp: 0 };
+                }
               }
-            } else if (component.type === 'equipment' && code >= 6000 && code <= 6999) {
-              const response = await fetch(`/api/equipment?eCode=${code}`);
-              const result = await response.json();
-              if (result.data) {
-                const equipment: EquipmentRecord = result.data;
-                const dca = equipment.DC * quantity;
-                const dpa = equipment.DP * quantity;
-                return { dc: dca, dp: dpa };
+            } else if (component.type === 'equipment') {
+              const n = parseInt(code, 10);
+              if (n >= 6000 && n <= 6999) {
+                const response = await fetch(`/api/equipment?eCode=${n}`);
+                const result = await response.json();
+                if (result.data) {
+                  const equipment: EquipmentRecord = result.data;
+                  const dca = equipment.DC * quantity;
+                  const dpa = equipment.DP * quantity;
+                  return { dc: dca, dp: dpa };
+                }
               }
             }
           } catch (error) {
@@ -125,7 +156,7 @@ export default function AnalysisInputPage() {
     const value = e.target.value;
     setFormData((prev) => ({ ...prev, ACode: value }));
 
-    // Check if ACode is valid and complete (4 digits)
+    // Check if ACode is valid and complete (4 digits, 7000-7999)
     if (value.length === 4 && /^\d{4}$/.test(value)) {
       const code = parseInt(value, 10);
       if (code >= 7000 && code <= 7999) {
@@ -137,18 +168,16 @@ export default function AnalysisInputPage() {
           const result = await response.json();
 
           if (result.data) {
-            // Load existing data
             setFormData({
               ACode: result.data.ACode.toString(),
               AName: result.data.AName,
               AUnit: result.data.AUnit,
               AVal: result.data.AVal.toString(),
             });
-            // Load components if they exist
             if (result.data.components && Array.isArray(result.data.components)) {
               setComponents(
-                result.data.components.map((comp: any) => ({
-                  code: comp.code.toString(),
+                result.data.components.map((comp: { code: string | number; quantity: number; type: string; DCA?: number; DPA?: number }) => ({
+                  code: String(comp.code),
                   quantity: comp.quantity.toString(),
                   type: comp.type,
                   DCA: comp.DCA,
@@ -158,43 +187,22 @@ export default function AnalysisInputPage() {
             } else {
               setComponents([]);
             }
-            setMessage({
-              type: 'success',
-              text: 'Existing analysis record loaded',
-            });
+            setMessage({ type: 'success', text: 'Existing analysis record loaded' });
           } else {
-            // Clear other fields for new record
-            setFormData((prev) => ({
-              ...prev,
-              AName: '',
-              AUnit: '',
-              AVal: '',
-            }));
-            setMessage({
-              type: 'success',
-              text: 'New analysis code - ready for input',
-            });
+            setFormData((prev) => ({ ...prev, AName: '', AUnit: '', AVal: '' }));
+            setMessage({ type: 'success', text: 'New analysis code - ready for input' });
           }
         } catch (error) {
           console.error('Error checking analysis code:', error);
-          setMessage({
-            type: 'error',
-            text: 'Error checking analysis code',
-          });
+          setMessage({ type: 'error', text: 'Error checking analysis code' });
         } finally {
           setIsLoadingExisting(false);
         }
       } else {
-        setMessage({
-          type: 'error',
-          text: 'ACode must be between 7000 and 7999',
-        });
+        setMessage({ type: 'error', text: 'ACode must be between 7000 and 7999' });
       }
     } else if (value.length > 0) {
-      setMessage({
-        type: 'error',
-        text: 'ACode must be 4 digits',
-      });
+      setMessage({ type: 'error', text: 'ACode must be 4 digits' });
     } else {
       setMessage(null);
     }
@@ -243,8 +251,8 @@ export default function AnalysisInputPage() {
     setLoading(true);
     setMessage(null);
 
-    // Validation
-    if (!formData.ACode || parseInt(formData.ACode, 10) < 7000 || parseInt(formData.ACode, 10) > 7999) {
+    const aCodeNum = parseInt(formData.ACode, 10);
+    if (isNaN(aCodeNum) || aCodeNum < 7000 || aCodeNum > 7999) {
       setMessage({
         type: 'error',
         text: 'ACode must be between 7000 and 7999',
@@ -286,30 +294,33 @@ export default function AnalysisInputPage() {
         components
           .filter((comp) => comp.code && comp.quantity)
           .map(async (comp) => {
-            const code = parseInt(comp.code, 10);
+            const code = String(comp.code).trim();
             const quantity = parseFloat(comp.quantity);
             
-            if (comp.type === 'equipment' && code >= 6000 && code <= 6999) {
-              try {
-                const response = await fetch(`/api/equipment?eCode=${code}`);
-                const result = await response.json();
-                if (result.data) {
-                  const equipment: EquipmentRecord = result.data;
-                  return {
-                    code: parseInt(comp.code, 10),
-                    quantity: parseFloat(comp.quantity),
-                    type: comp.type,
-                    DCA: parseFloat((equipment.DC * quantity).toFixed(2)),
-                    DPA: parseFloat((equipment.DP * quantity).toFixed(2)),
-                  };
+            if (comp.type === 'equipment') {
+              const n = parseInt(code, 10);
+              if (n >= 6000 && n <= 6999) {
+                try {
+                  const response = await fetch(`/api/equipment?eCode=${n}`);
+                  const result = await response.json();
+                  if (result.data) {
+                    const equipment: EquipmentRecord = result.data;
+                    return {
+                      code,
+                      quantity: parseFloat(comp.quantity),
+                      type: comp.type,
+                      DCA: parseFloat((equipment.DC * quantity).toFixed(2)),
+                      DPA: parseFloat((equipment.DP * quantity).toFixed(2)),
+                    };
+                  }
+                } catch (error) {
+                  console.error('Error fetching equipment:', error);
                 }
-              } catch (error) {
-                console.error('Error fetching equipment:', error);
               }
             }
             
             return {
-              code: parseInt(comp.code, 10),
+              code,
               quantity: parseFloat(comp.quantity),
               type: comp.type,
               DCA: undefined,
@@ -324,7 +335,7 @@ export default function AnalysisInputPage() {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          ACode: parseInt(formData.ACode, 10),
+          ACode: aCodeNum,
           AName: formData.AName.trim(),
           AUnit: formData.AUnit.trim(),
           AVal: parseFloat(formData.AVal),
@@ -602,22 +613,28 @@ export default function AnalysisInputPage() {
               )}
             </div>
 
-            {/* Calculation Results */}
+            {/* Calculation Results (AStuVal) / AUnit */}
             <div className="bg-zinc-50 dark:bg-zinc-800 rounded-lg p-6 space-y-3">
               <h3 className="text-lg font-semibold text-black dark:text-zinc-50 mb-4">
-                Calculation Results
+                Calculation Results ({studyCurName || '—'}/{formData.AUnit || '—'})
               </h3>
               <div className="flex justify-between items-center py-2 border-b border-zinc-300 dark:border-zinc-700">
-                <span className="text-black dark:text-zinc-50 font-medium">Direct Cost (DC):</span>
-                <span className="text-black dark:text-zinc-50 font-semibold">{directCost.toFixed(2)}</span>
+                <span className="text-black dark:text-zinc-50 font-medium">Direct Cost (DC) / AVal:</span>
+                <span className="text-black dark:text-zinc-50 font-semibold">
+                  {formatPerUnit(directCost, formData.AVal)}
+                </span>
               </div>
               <div className="flex justify-between items-center py-2 border-b border-zinc-300 dark:border-zinc-700">
-                <span className="text-black dark:text-zinc-50 font-medium">Depreciation (DP):</span>
-                <span className="text-black dark:text-zinc-50 font-semibold">{depreciation.toFixed(2)}</span>
+                <span className="text-black dark:text-zinc-50 font-medium">Depreciation (DP) / AVal:</span>
+                <span className="text-black dark:text-zinc-50 font-semibold">
+                  {formatPerUnit(depreciation, formData.AVal)}
+                </span>
               </div>
               <div className="flex justify-between items-center py-2">
-                <span className="text-black dark:text-zinc-50 font-bold text-lg">Analysis Price:</span>
-                <span className="text-orange-600 dark:text-orange-400 font-bold text-lg">{analysisPrice.toFixed(2)}</span>
+                <span className="text-black dark:text-zinc-50 font-bold text-lg">(DC + DP) / AVal:</span>
+                <span className="text-orange-600 dark:text-orange-400 font-bold text-lg">
+                  {formatPerUnit(analysisPrice, formData.AVal)}
+                </span>
               </div>
             </div>
 

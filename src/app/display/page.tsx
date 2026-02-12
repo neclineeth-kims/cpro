@@ -22,43 +22,43 @@ export default function DisplayPage() {
         />
         <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
           <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            Display Values
+            Display
           </h1>
           <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            View labor rates, material costs, and equipment analysis.
+            Labor rates display, material rates display, equipment rates display, analysis rates display, unit rate analysis per unit display.
           </p>
         </div>
         <div className="flex flex-col gap-4 text-base font-medium w-full sm:w-auto">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full sm:w-auto">
             <a
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-6 text-white transition-colors hover:bg-blue-700 sm:w-[200px]"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-6 text-white transition-colors hover:bg-blue-700 sm:w-[220px]"
               href="/display/labor"
             >
-              Labor Rates Display
+              Labor rates display
             </a>
             <a
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-green-600 px-6 text-white transition-colors hover:bg-green-700 sm:w-[200px]"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-green-600 px-6 text-white transition-colors hover:bg-green-700 sm:w-[220px]"
               href="/display/material"
             >
-              Material Rates Display
+              Material rates display
             </a>
             <a
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-purple-600 px-6 text-white transition-colors hover:bg-purple-700 sm:w-[200px]"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-purple-600 px-6 text-white transition-colors hover:bg-purple-700 sm:w-[220px]"
               href="/display/equipment"
             >
-              Equipment Rates Display
+              Equipment rates display
             </a>
             <a
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-orange-600 px-6 text-white transition-colors hover:bg-orange-700 sm:w-[200px]"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-orange-600 px-6 text-white transition-colors hover:bg-orange-700 sm:w-[220px]"
               href="/display/analysis"
             >
-              Analysis Rates Display
+              Analysis rates display
             </a>
             <a
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-amber-600 px-6 text-white transition-colors hover:bg-amber-700 sm:w-[200px]"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-amber-600 px-6 text-white transition-colors hover:bg-amber-700 sm:w-[220px]"
               href="/display/analysis-per-unit"
             >
-              Unit Rate Analysis per unit
+              Unit rate analysis per unit display
             </a>
           </div>
         </div>

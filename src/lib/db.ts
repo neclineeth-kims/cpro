@@ -5,29 +5,58 @@ const LABOR_DB_PATH = path.join(process.cwd(), 'data', 'labor.json');
 const MATERIAL_DB_PATH = path.join(process.cwd(), 'data', 'material.json');
 const EQUIPMENT_DB_PATH = path.join(process.cwd(), 'data', 'equipment.json');
 const ANALYSIS_DB_PATH = path.join(process.cwd(), 'data', 'analysis.json');
+const PARAMETERS_DB_PATH = path.join(process.cwd(), 'data', 'parameters.json');
+
+export interface CurrencyRecord {
+  ValNo: number;   // 1 to 5
+  CurName: string; // max 4 chars
+  MultFact: number; // number with two decimals
+}
+
+export interface ParametersData {
+  currencies: CurrencyRecord[];
+  AStuVal: number; // 1 to 5 - which currency is used for calculations
+}
+
+// All codes numeric: Labor 1000-1999, Material 2000-2999, Equipment 6000-6999, Analysis 7000-7999
+// Component codes (string): labor 1000-1999, material 2000-2999, equipment 6000-6999
+export const isValidLaborComponentCode = (s: string) => {
+  const n = parseInt(s, 10);
+  return !isNaN(n) && n >= 1000 && n <= 1999;
+};
+export const isValidMaterialComponentCode = (s: string) => {
+  const n = parseInt(s, 10);
+  return !isNaN(n) && n >= 2000 && n <= 2999;
+};
+export const isValidEquipmentComponentCode = (s: string) => {
+  const n = parseInt(s, 10);
+  return !isNaN(n) && n >= 6000 && n <= 6999;
+};
 
 export interface LaborRecord {
-  LCode: number;
+  LCode: number; // 1000-1999
   LName: string;
   LUnit: string;
   LValue: number;
+  LCur?: number;
 }
 
 export interface MaterialRecord {
-  MCode: number;
+  MCode: number; // 2000-2999
   MName: string;
   MUnit: string;
   MValue: number;
+  MCur?: number;
 }
 
 export interface EquipmentComponent {
-  code: number;
+  code: string; // labor: "1000"-"1999", material: "2000"-"2999"
   quantity: number;
   type: 'labor' | 'material';
 }
 
 export interface EquipmentRecord {
-  ECode: number;
+  ECode: number; // 6000-6999
   EName: string;
   EUnit: string;
   ETVal: number;
@@ -38,15 +67,15 @@ export interface EquipmentRecord {
 }
 
 export interface AnalysisComponent {
-  code: number;
+  code: string; // labor: "1000"-"1999", material: "2000"-"2999", equipment: "6000"-"6999"
   quantity: number;
   type: 'labor' | 'material' | 'equipment';
-  DCA?: number; // Direct Cost Amount (for equipment only)
-  DPA?: number; // Depreciation Amount (for equipment only)
+  DCA?: number;
+  DPA?: number;
 }
 
 export interface AnalysisRecord {
-  ACode: number;
+  ACode: number; // 7000-7999
   AName: string;
   AUnit: string;
   AVal: number;
@@ -136,23 +165,25 @@ export const saveLabor = (labor: LaborRecord): { success: boolean; message: stri
     return { success: false, message: 'LValue must be a valid non-negative number' };
   }
 
+  const lCur = labor.LCur !== undefined && labor.LCur >= 1 && labor.LCur <= 5
+    ? labor.LCur
+    : 1;
+
   const records = loadLaborDatabase();
   const index = records.findIndex((r) => r.LCode === labor.LCode);
 
+  const record = {
+    ...labor,
+    LValue: parseFloat(labor.LValue.toFixed(2)),
+    LCur: lCur,
+  };
+
   if (index >= 0) {
-    // Update existing record
-    records[index] = {
-      ...labor,
-      LValue: parseFloat(labor.LValue.toFixed(2)),
-    };
+    records[index] = record;
     saveLaborDatabase(records);
     return { success: true, message: 'Labor record updated successfully' };
   } else {
-    // Insert new record
-    records.push({
-      ...labor,
-      LValue: parseFloat(labor.LValue.toFixed(2)),
-    });
+    records.push(record);
     saveLaborDatabase(records);
     return { success: true, message: 'Labor record created successfully' };
   }
@@ -190,23 +221,25 @@ export const saveMaterial = (material: MaterialRecord): { success: boolean; mess
     return { success: false, message: 'MValue must be a valid non-negative number' };
   }
 
+  const mCur = material.MCur !== undefined && material.MCur >= 1 && material.MCur <= 5
+    ? material.MCur
+    : 1;
+
   const records = loadMaterialDatabase();
   const index = records.findIndex((r) => r.MCode === material.MCode);
 
+  const record = {
+    ...material,
+    MValue: parseFloat(material.MValue.toFixed(2)),
+    MCur: mCur,
+  };
+
   if (index >= 0) {
-    // Update existing record
-    records[index] = {
-      ...material,
-      MValue: parseFloat(material.MValue.toFixed(2)),
-    };
+    records[index] = record;
     saveMaterialDatabase(records);
     return { success: true, message: 'Material record updated successfully' };
   } else {
-    // Insert new record
-    records.push({
-      ...material,
-      MValue: parseFloat(material.MValue.toFixed(2)),
-    });
+    records.push(record);
     saveMaterialDatabase(records);
     return { success: true, message: 'Material record created successfully' };
   }
@@ -247,7 +280,6 @@ export const getEquipmentByCode = (eCode: number): EquipmentRecord | null => {
   const records = loadEquipmentDatabase();
   const record = records.find((r) => r.ECode === eCode);
   if (record) {
-    // Ensure components array exists for backward compatibility
     if (!record.components) {
       record.components = [];
     }
@@ -294,10 +326,10 @@ export const saveEquipment = (equipment: EquipmentRecord): { success: boolean; m
 
   // Validate each component (allow empty array)
   for (const component of equipment.components) {
-    if (component.type === 'labor' && (component.code < 1000 || component.code > 1999)) {
+    if (component.type === 'labor' && !isValidLaborComponentCode(component.code)) {
       return { success: false, message: 'Labor code must be between 1000 and 1999' };
     }
-    if (component.type === 'material' && (component.code < 2000 || component.code > 2999)) {
+    if (component.type === 'material' && !isValidMaterialComponentCode(component.code)) {
       return { success: false, message: 'Material code must be between 2000 and 2999' };
     }
     if (component.quantity <= 0 || isNaN(component.quantity)) {
@@ -308,10 +340,9 @@ export const saveEquipment = (equipment: EquipmentRecord): { success: boolean; m
   const records = loadEquipmentDatabase();
   const index = records.findIndex((r) => r.ECode === equipment.ECode);
 
-  // Process components to ensure proper formatting
   const processedComponents: EquipmentComponent[] = equipment.components.map((comp) => ({
-    code: parseInt(comp.code.toString(), 10),
-    quantity: parseFloat(comp.quantity.toFixed(2)),
+    code: String(comp.code).trim(),
+    quantity: parseFloat(Number(comp.quantity).toFixed(2)),
     type: comp.type,
   }));
 
@@ -382,7 +413,6 @@ export const getAnalysisByCode = (aCode: number): AnalysisRecord | null => {
   const records = loadAnalysisDatabase();
   const record = records.find((r) => r.ACode === aCode);
   if (record) {
-    // Ensure components array exists for backward compatibility
     if (!record.components) {
       record.components = [];
     }
@@ -425,13 +455,13 @@ export const saveAnalysis = (analysis: AnalysisRecord): { success: boolean; mess
 
   // Validate each component
   for (const component of analysis.components) {
-    if (component.type === 'labor' && (component.code < 1000 || component.code > 1999)) {
+    if (component.type === 'labor' && !isValidLaborComponentCode(component.code)) {
       return { success: false, message: 'Labor code must be between 1000 and 1999' };
     }
-    if (component.type === 'material' && (component.code < 2000 || component.code > 2999)) {
+    if (component.type === 'material' && !isValidMaterialComponentCode(component.code)) {
       return { success: false, message: 'Material code must be between 2000 and 2999' };
     }
-    if (component.type === 'equipment' && (component.code < 6000 || component.code > 6999)) {
+    if (component.type === 'equipment' && !isValidEquipmentComponentCode(component.code)) {
       return { success: false, message: 'Equipment code must be between 6000 and 6999' };
     }
     if (component.quantity <= 0 || isNaN(component.quantity)) {
@@ -442,13 +472,12 @@ export const saveAnalysis = (analysis: AnalysisRecord): { success: boolean; mess
   const records = loadAnalysisDatabase();
   const index = records.findIndex((r) => r.ACode === analysis.ACode);
 
-  // Process components to ensure proper formatting
   const processedComponents: AnalysisComponent[] = analysis.components.map((comp) => ({
-    code: parseInt(comp.code.toString(), 10),
-    quantity: parseFloat(comp.quantity.toFixed(2)),
+    code: String(comp.code).trim(),
+    quantity: parseFloat(Number(comp.quantity).toFixed(2)),
     type: comp.type,
-    DCA: comp.DCA !== undefined ? parseFloat(comp.DCA.toFixed(2)) : undefined,
-    DPA: comp.DPA !== undefined ? parseFloat(comp.DPA.toFixed(2)) : undefined,
+    DCA: comp.DCA !== undefined ? parseFloat(Number(comp.DCA).toFixed(2)) : undefined,
+    DPA: comp.DPA !== undefined ? parseFloat(Number(comp.DPA).toFixed(2)) : undefined,
   }));
 
   if (index >= 0) {
@@ -484,4 +513,74 @@ export const getAllAnalysis = (): AnalysisRecord[] => {
     ...record,
     components: record.components || [],
   }));
+};
+
+// ========== PARAMETERS (CURRENCIES + AStuVal) ==========
+
+const defaultCurrencies: CurrencyRecord[] = [
+  { ValNo: 1, CurName: 'TL', MultFact: 1.0 },
+  { ValNo: 2, CurName: 'USD', MultFact: 43.0 },
+  { ValNo: 3, CurName: 'EUR', MultFact: 47.3 },
+  { ValNo: 4, CurName: '', MultFact: 0 },
+  { ValNo: 5, CurName: '', MultFact: 0 },
+];
+
+const loadParametersDatabase = (): ParametersData => {
+  ensureDataDir(PARAMETERS_DB_PATH);
+  if (!fs.existsSync(PARAMETERS_DB_PATH)) {
+    return { currencies: defaultCurrencies, AStuVal: 2 };
+  }
+  try {
+    const data = fs.readFileSync(PARAMETERS_DB_PATH, 'utf-8');
+    const parsed = JSON.parse(data) as ParametersData;
+    if (!parsed.currencies || parsed.currencies.length !== 5) {
+      return { currencies: defaultCurrencies, AStuVal: parsed.AStuVal ?? 2 };
+    }
+    return {
+      currencies: parsed.currencies.map((c) => ({
+        ValNo: c.ValNo,
+        CurName: (c.CurName ?? '').slice(0, 4),
+        MultFact: parseFloat(Number(c.MultFact).toFixed(2)),
+      })),
+      AStuVal: Math.min(5, Math.max(1, parseInt(String(parsed.AStuVal ?? 2), 10))),
+    };
+  } catch {
+    return { currencies: defaultCurrencies, AStuVal: 2 };
+  }
+};
+
+const saveParametersDatabase = (data: ParametersData) => {
+  ensureDataDir(PARAMETERS_DB_PATH);
+  fs.writeFileSync(PARAMETERS_DB_PATH, JSON.stringify(data, null, 2), 'utf-8');
+};
+
+export const getParameters = (): ParametersData => loadParametersDatabase();
+
+export const saveParameters = (data: ParametersData): { success: boolean; message: string } => {
+  if (!data.currencies || data.currencies.length !== 5) {
+    return { success: false, message: 'Exactly 5 currency rows are required' };
+  }
+  for (let i = 0; i < data.currencies.length; i++) {
+    const c = data.currencies[i];
+    if (c.ValNo !== i + 1) {
+      return { success: false, message: `ValNo for row ${i + 1} must be ${i + 1}` };
+    }
+    if ((c.CurName ?? '').length > 4) {
+      return { success: false, message: 'CurName cannot exceed 4 characters' };
+    }
+    const m = parseFloat(Number(c.MultFact).toFixed(2));
+    if (isNaN(m) || m < 0) {
+      return { success: false, message: 'MultFact must be a valid non-negative number' };
+    }
+  }
+  const aStu = Math.min(5, Math.max(1, parseInt(String(data.AStuVal ?? 1), 10)));
+  saveParametersDatabase({
+    currencies: data.currencies.map((c) => ({
+      ValNo: c.ValNo,
+      CurName: (c.CurName ?? '').slice(0, 4),
+      MultFact: parseFloat(Number(c.MultFact).toFixed(2)),
+    })),
+    AStuVal: aStu,
+  });
+  return { success: true, message: 'Parameters saved successfully' };
 };

@@ -46,7 +46,7 @@ export default function AnalysisPerUnitDisplayPage() {
             Unit Rate Analysis per unit
           </h1>
           <p className="text-zinc-600 dark:text-zinc-400 mb-8">
-            Tabular view of analysis rates per unit: URDir = (DC)/AVal, URDep = (DP)/AVal, URTot = Analysis Price/AVal.
+            Unit rate per AUnit: URDir = (DC)/AVal (direct cost per unit), URDep = (DP)/AVal (depreciation per unit), URTot = URDir + URDep (total unit rate).
           </p>
 
           {loading ? (
@@ -84,10 +84,9 @@ export default function AnalysisPerUnitDisplayPage() {
                 </thead>
                 <tbody>
                   {analysisData.map((item) => {
-                    const analysisPrice = item.DC + item.DP;
-                    const urDir = item.AVal > 0 ? item.DC / item.AVal : 0;
-                    const urDep = item.AVal > 0 ? item.DP / item.AVal : 0;
-                    const urTot = item.AVal > 0 ? analysisPrice / item.AVal : 0;
+                    const urDir = item.AVal > 0 ? item.DC / item.AVal : 0;  // URDir = (DC)/AVal
+                    const urDep = item.AVal > 0 ? item.DP / item.AVal : 0;  // URDep = (DP)/AVal
+                    const urTot = urDir + urDep;  // URTot = URDir + URDep
                     return (
                       <tr
                         key={item.ACode}
